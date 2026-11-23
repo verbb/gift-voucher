@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+- Removed install tracking from the welcome page.
+
 ## 2.7.6 - 2024-03-08
 
 ### Added
