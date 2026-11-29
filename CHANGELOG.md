@@ -5,6 +5,7 @@
 ### Changed
 - The `orderId` parameter on the voucher cart actions now only applies to control panel users who can manage vouchers and edit orders.
 - Only admins can now change a voucher type’s URI format.
+- Voucher code listings, selectors and searches in the control panel now require the “Manage codes” permission.
 
 ### Fixed
 - Fixed a high-severity authorization vulnerability affecting Commerce orders.
@@ -12,6 +13,7 @@
 - Fixed a high-severity stored-value authorization vulnerability affecting order-based code storage.
 - Fixed a high-severity stored-value accounting vulnerability.
 - Fixed a high-severity template injection vulnerability.
+- Fixed a high-severity information disclosure vulnerability affecting voucher codes.
 
 ## 3.0.24 - 2026-11-24
 

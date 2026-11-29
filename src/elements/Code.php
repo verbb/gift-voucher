@@ -197,6 +197,7 @@ class Code extends Element
             $with = $elementQuery->with ?: [];
             $with[] = 'voucher';
             $elementQuery->with = $with;
+
             return;
         }
 
@@ -232,6 +233,15 @@ class Code extends Element
     public function getName(): string
     {
         return Craft::t('gift-voucher', 'Code');
+    }
+
+    public function getUiLabel(): string
+    {
+        if (Craft::$app->getRequest()->getIsCpRequest() && !Craft::$app->getUser()->checkPermission('giftVoucher-manageCodes')) {
+            return Craft::t('gift-voucher', 'Voucher code');
+        }
+
+        return parent::getUiLabel();
     }
 
     public function canView(User $user): bool
@@ -321,6 +331,7 @@ class Code extends Element
         if ($this->voucherId) {
             // find disabled vouchers as well, this is only for the CP
             $this->_voucher = Voucher::find()->id($this->voucherId)->status(null)->one();
+
             return $this->_voucher;
         }
 
@@ -422,7 +433,7 @@ class Code extends Element
 
             // Generate a code key if not already set
             $codeRecord->codeKey = $this->codeKey ?? $this->generateCodeKey();
-            
+
             // set the codeKey to the Code as well to use it directly
             $this->codeKey = $codeRecord->codeKey;
         }
@@ -435,7 +446,7 @@ class Code extends Element
 
         // If not specifying an expiry, and we have a default expiry
         if ($isNew && !$codeRecord->expiryDate && $defaultExpiry) {
-            $newExpiry = DateTimeHelper::toDateTime(new DateTime);
+            $newExpiry = DateTimeHelper::toDateTime(new DateTime());
             $newExpiry->modify('+' . $defaultExpiry . ' month');
             $newExpiry->setTime(0, 0, 0);
 
@@ -476,45 +487,45 @@ class Code extends Element
     {
         switch ($attribute) {
             case 'voucher':
-            {
-                if ($this->getVoucher()) {
-                    return '<a href="' . $this->getVoucher()->getCpEditUrl() . '">' . $this->getVoucher() . '</a>';
-                }
+                {
+                    if ($this->getVoucher()) {
+                        return '<a href="' . $this->getVoucher()->getCpEditUrl() . '">' . $this->getVoucher() . '</a>';
+                    }
 
-                return '-';
-            }
+                    return '-';
+                }
             case 'voucherType':
-            {
-                if ($this->getVoucherType()) {
-                    return '<a href="' . $this->getVoucherType()->getCpEditUrl() . '">' . $this->getVoucherType()->name . '</a>';
-                }
+                {
+                    if ($this->getVoucherType()) {
+                        return '<a href="' . $this->getVoucherType()->getCpEditUrl() . '">' . $this->getVoucherType()->name . '</a>';
+                    }
 
-                return '';
-            }
+                    return '';
+                }
             case 'orderLink':
-            {
+                {
 
-                if ($order = $this->getOrder()) {
-                    return '<a href="' . $order->getCpEditUrl() . '">' . $order . '</a>';
+                    if ($order = $this->getOrder()) {
+                        return '<a href="' . $order->getCpEditUrl() . '">' . $order . '</a>';
+                    }
+
+                    return '-';
                 }
-
-                return '-';
-            }
             case 'currentAmount':
             case 'originalAmount':
-            {
-                $code = Commerce::getInstance()->getPaymentCurrencies()->getPrimaryPaymentCurrencyIso();
+                {
+                    $code = Commerce::getInstance()->getPaymentCurrencies()->getPrimaryPaymentCurrencyIso();
 
-                return Craft::$app->getLocale()->getFormatter()->asCurrency($this->$attribute, strtoupper($code));
-            }
+                    return Craft::$app->getLocale()->getFormatter()->asCurrency($this->$attribute, strtoupper($code));
+                }
             case 'expiryDate':
-            {
-                return (!$this->expiryDate) ? '∞' : parent::tableAttributeHtml($attribute);
-            }
+                {
+                    return (!$this->expiryDate) ? '∞' : parent::tableAttributeHtml($attribute);
+                }
             default:
-            {
-                return parent::tableAttributeHtml($attribute);
-            }
+                {
+                    return parent::tableAttributeHtml($attribute);
+                }
         }
     }
 }

@@ -20,6 +20,9 @@ use craft\base\Plugin;
 use craft\console\Application as ConsoleApplication;
 use craft\console\Controller as ConsoleController;
 use craft\console\controllers\ResaveController;
+use craft\controllers\ElementIndexesController;
+use craft\controllers\ElementSelectorModalsController;
+use craft\controllers\RelationalFieldsController;
 use craft\events\DefineConsoleActionsEvent;
 use craft\events\DefineFieldLayoutFieldsEvent;
 use craft\events\PluginEvent;
@@ -47,6 +50,7 @@ use craft\commerce\services\Emails;
 use craft\commerce\services\OrderAdjustments;
 use craft\commerce\services\Purchasables;
 
+use yii\base\ActionEvent;
 use yii\base\Event;
 
 use fostercommerce\klaviyoconnect\services\Track;
@@ -92,6 +96,7 @@ class GiftVoucher extends Plugin
         if (Craft::$app->getRequest()->getIsCpRequest()) {
             $this->_registerCpRoutes();
             $this->_registerFieldLayoutListener();
+            $this->_registerCodePermissions();
         }
 
         if (Craft::$app->getRequest()->getIsConsoleRequest()) {
@@ -241,6 +246,39 @@ class GiftVoucher extends Plugin
         Event::on(Purchasables::class, Purchasables::EVENT_REGISTER_PURCHASABLE_ELEMENT_TYPES, function(RegisterComponentTypesEvent $event): void {
             $event->types[] = Voucher::class;
         });
+    }
+
+    private function _registerCodePermissions(): void
+    {
+        $requireCodePermission = function(ActionEvent $event): void {
+            $request = $event->sender->request;
+
+            // Core controllers differ in parameter precedence, so neither source may hide a Code request.
+            foreach ([$request->getQueryParam('elementType'), $request->getBodyParam('elementType')] as $elementType) {
+                if (!is_string($elementType) || !is_a($elementType, Code::class, true)) {
+                    continue;
+                }
+
+                $event->sender->requireCpRequest();
+                $event->sender->requirePermission('giftVoucher-manageCodes');
+
+                return;
+            }
+        };
+
+        $controllerClasses = [
+            ElementIndexesController::class,
+            ElementSelectorModalsController::class,
+        ];
+
+        // Relational field searches were added in Craft 4.4, so keep the plugin's existing minimum intact.
+        if (class_exists(RelationalFieldsController::class)) {
+            $controllerClasses[] = RelationalFieldsController::class;
+        }
+
+        foreach ($controllerClasses as $controllerClass) {
+            Event::on($controllerClass, ElementIndexesController::EVENT_BEFORE_ACTION, $requireCodePermission);
+        }
     }
 
     private function _registerPermissions(): void
