@@ -38,12 +38,27 @@ class Codes extends BaseRelationField
         if (
             $element instanceof CommerceOrder &&
             $storage instanceof OrderStorage &&
-            $storage->fieldHandle === $this->handle
+            $storage->fieldHandle === $this->handle &&
+            !$this->_canEditStoredCodes()
         ) {
             // Order storage is server-owned; storefront requests must not replace its persisted code relationships.
             return $element->getFieldValue($this->handle);
         }
 
         return parent::normalizeValueFromRequest($value, $element);
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    private function _canEditStoredCodes(): bool
+    {
+        $user = Craft::$app->getUser();
+
+        // Staff who can edit orders and already see every code can still manage them on the order edit screen
+        return Craft::$app->getRequest()->getIsCpRequest() &&
+            $user->checkPermission('commerce-editOrders') &&
+            $user->checkPermission('giftVoucher-manageCodes');
     }
 }
