@@ -9,7 +9,6 @@ use verbb\giftvoucher\models\VoucherTypeSite;
 use Craft;
 use craft\web\Controller;
 
-use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -20,7 +19,6 @@ class VoucherTypesController extends Controller
 
     public function init(): void
     {
-        $this->requireCpRequest();
         $this->requirePermission('giftVoucher-manageVoucherTypes');
 
         parent::init();
@@ -92,11 +90,6 @@ class VoucherTypesController extends Controller
             $allSiteSettings[$site->id] = $siteSettings;
         }
 
-        // URI formats are rendered as unsandboxed Twig, so only admins can change them
-        if (!Craft::$app->getUser()->getIsAdmin()) {
-            $this->_requireUnchangedUriFormats($voucherType->id, $allSiteSettings);
-        }
-
         $voucherType->setSiteSettings($allSiteSettings);
 
         // Set the voucher type field layout
@@ -132,30 +125,4 @@ class VoucherTypesController extends Controller
         return $this->asJson(['success' => true]);
     }
 
-
-    // Private Methods
-    // =========================================================================
-
-    private function _requireUnchangedUriFormats(mixed $voucherTypeId, array $allSiteSettings): void
-    {
-        $existingSiteSettings = [];
-
-        if ($voucherTypeId) {
-            $existingVoucherType = GiftVoucher::$plugin->getVoucherTypes()->getVoucherTypeById((int)$voucherTypeId);
-
-            if ($existingVoucherType) {
-                $existingSiteSettings = $existingVoucherType->getSiteSettings();
-            }
-        }
-
-        foreach ($allSiteSettings as $siteId => $siteSettings) {
-            $uriFormat = (string)$siteSettings->uriFormat;
-            $existingUriFormat = (string)($existingSiteSettings[$siteId]->uriFormat ?? '');
-
-            // Removing a URI format is always allowed
-            if ($uriFormat !== '' && $uriFormat !== $existingUriFormat) {
-                throw new ForbiddenHttpException('Only admins can change voucher type URI formats.');
-            }
-        }
-    }
 }
