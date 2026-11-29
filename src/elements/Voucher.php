@@ -32,12 +32,12 @@ class Voucher extends Purchasable
     // Constants
     // =========================================================================
 
-    const STATUS_LIVE = 'live';
-    const STATUS_PENDING = 'pending';
-    const STATUS_EXPIRED = 'expired';
+    public const STATUS_LIVE = 'live';
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_EXPIRED = 'expired';
 
-    const EVENT_BEFORE_CAPTURE_VOUCHER_SNAPSHOT = 'beforeCaptureVoucherSnapshot';
-    const EVENT_AFTER_CAPTURE_VOUCHER_SNAPSHOT = 'afterCaptureVoucherSnapshot';
+    public const EVENT_BEFORE_CAPTURE_VOUCHER_SNAPSHOT = 'beforeCaptureVoucherSnapshot';
+    public const EVENT_AFTER_CAPTURE_VOUCHER_SNAPSHOT = 'afterCaptureVoucherSnapshot';
 
 
     // Properties
@@ -524,7 +524,8 @@ class Voucher extends Purchasable
         if ($lineItem->purchasable === $this && $lineItem->purchasable->customAmount) {
             $options = $lineItem->options;
 
-            if (isset($options['amount'])) {
+            // A zero or negative amount would lower the price of everything else in the cart
+            if (isset($options['amount']) && is_numeric($options['amount']) && $options['amount'] > 0) {
                 $lineItem->price = $options['amount'];
                 $lineItem->salePrice = $options['amount'];
             }
@@ -617,7 +618,7 @@ class Voucher extends Purchasable
                 return ($this->$attribute ? '<span data-icon="check" title="' . Craft::t('gift-voucher', 'Yes') . '"></span>' : '');
             }
             default: {
-                return parent::tableAttributeHtml($attribute);                
+                return parent::tableAttributeHtml($attribute);
             }
         }
     }

@@ -9,6 +9,7 @@
 ### Fixed
 - Fixed a high-severity authorization vulnerability affecting Commerce orders.
 - Fixed a high-severity information disclosure vulnerability affecting voucher PDFs.
+- Fixed a high-severity price manipulation vulnerability affecting custom voucher amounts.
 
 ### Removed
 - Removed install tracking from the welcome page.
