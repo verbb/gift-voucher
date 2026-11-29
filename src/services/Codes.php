@@ -81,50 +81,53 @@ class Codes extends Component
                 }
             }
 
-            // Handle redemption of vouchers (when someone is using a code)
-            $giftVoucherCodes = GiftVoucher::$plugin->getCodeStorage()->getCodeKeys($order);
+            // Redeem from the saved adjustments, which remain available when an off-site callback has no browser session
+            $redeemed = false;
 
-            if ($giftVoucherCodes && count($giftVoucherCodes) > 0) {
-                foreach ($order->getAdjustments() as $adjustment) {
-                    if ($adjustment->type === GiftVoucherAdjuster::ADJUSTMENT_TYPE) {
-                        $code = null;
-
-                        if (isset($adjustment->sourceSnapshot['codeKey'])) {
-                            $codeKey = $adjustment->sourceSnapshot['codeKey'];
-                            $code = Code::findOne(['codeKey' => $codeKey]);
-                        }
-
-                        if ($code) {
-                            $code->currentAmount += $adjustment->amount;
-                            Craft::$app->getElements()->saveElement($code, false);
-
-                            // Track code redemption
-                            $redemption = new Redemption();
-                            $redemption->codeId = $code->id;
-                            $redemption->orderId = $order->id;
-                            $redemption->amount = $adjustment->amount * -1;
-
-                            if (!GiftVoucher::$plugin->getRedemptions()->saveRedemption($redemption)) {
-                                $error = Craft::t('app', 'Unable to save redemption: “{errors}”.', [
-                                    'errors' => Json::encode($redemption->getErrors()),
-                                ]);
-
-                                GiftVoucher::error($error);
-                            }
-                        } else {
-                            $error = Craft::t('app', 'Unable to find matching code in adjustment snapshot: “{adjustment}”.', [
-                                'adjustment' => Json::encode($adjustment),
-                            ]);
-
-                            GiftVoucher::error($error);
-                        }
-                    }
+            foreach ($order->getAdjustments() as $adjustment) {
+                if ($adjustment->type !== GiftVoucherAdjuster::ADJUSTMENT_TYPE) {
+                    continue;
                 }
 
-                // Delete the code
-                GiftVoucher::$plugin->getCodeStorage()->setCodes([], $order);
-            } else {
-                $error = Craft::t('app', 'No vouchers in code storage for order {id}', [
+                $redeemed = true;
+                $code = null;
+
+                if (isset($adjustment->sourceSnapshot['codeKey'])) {
+                    $codeKey = $adjustment->sourceSnapshot['codeKey'];
+                    $code = Code::findOne(['codeKey' => $codeKey]);
+                }
+
+                if ($code) {
+                    $code->currentAmount += $adjustment->amount;
+                    Craft::$app->getElements()->saveElement($code, false);
+
+                    // Track code redemption
+                    $redemption = new Redemption();
+                    $redemption->codeId = $code->id;
+                    $redemption->orderId = $order->id;
+                    $redemption->amount = $adjustment->amount * -1;
+
+                    if (!GiftVoucher::$plugin->getRedemptions()->saveRedemption($redemption)) {
+                        $error = Craft::t('app', 'Unable to save redemption: “{errors}”.', [
+                            'errors' => Json::encode($redemption->getErrors()),
+                        ]);
+
+                        GiftVoucher::error($error);
+                    }
+                } else {
+                    $error = Craft::t('app', 'Unable to find matching code in adjustment snapshot: “{adjustment}”.', [
+                        'adjustment' => Json::encode($adjustment),
+                    ]);
+
+                    GiftVoucher::error($error);
+                }
+            }
+
+            // Delete the code
+            GiftVoucher::$plugin->getCodeStorage()->setCodes([], $order);
+
+            if (!$redeemed) {
+                $error = Craft::t('app', 'No vouchers redeemed for order {id}', [
                     'id' => $order->id,
                 ]);
 
@@ -310,6 +313,7 @@ class Codes extends Component
 
         // Check for expiry date
         $today = new DateTime();
+
         if ($code->expiryDate && $code->expiryDate->format('Ymd') < $today->format('Ymd')) {
             $error = Craft::t('gift-voucher', 'Voucher code is out of date');
 
@@ -329,6 +333,7 @@ class Codes extends Component
         if (empty($data) || empty($config = reset($data))) {
             // Delete the field layout
             $fieldsService->deleteLayoutsByType(Code::class);
+
             return;
         }
 
