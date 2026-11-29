@@ -9,6 +9,9 @@ use craft\commerce\Plugin as Commerce;
 use craft\commerce\elements\Order;
 use craft\commerce\controllers\BaseFrontEndController;
 
+use yii\web\BadRequestHttpException;
+use yii\web\ForbiddenHttpException;
+use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 class CartController extends BaseFrontEndController
@@ -27,14 +30,15 @@ class CartController extends BaseFrontEndController
     {
         parent::init();
 
-        $this->_cart = Commerce::getInstance()->getCarts()->getCart();
         $this->_cartVariable = Commerce::getInstance()->getSettings()->cartVariable;
 
-        $request = Craft::$app->getRequest();
+        $orderId = Craft::$app->getRequest()->getParam('orderId');
 
-        // Allow passing in a specific Order
-        if ($orderId = $request->getParam('orderId')) {
-            $this->_cart = Commerce::getInstance()->getOrders()->getOrderById($orderId);
+        // The control panel order screen passes in the order being edited. Every other request works on the current cart.
+        if ($orderId !== null) {
+            $this->_cart = $this->_getCpOrder($orderId);
+        } else {
+            $this->_cart = Commerce::getInstance()->getCarts()->getCart();
         }
     }
 
@@ -92,6 +96,7 @@ class CartController extends BaseFrontEndController
     public function actionRemoveCode(): ?Response
     {
         $this->requirePostRequest();
+
         $request = Craft::$app->getRequest();
 
         $voucherCode = $request->getParam('voucherCode');
@@ -103,6 +108,38 @@ class CartController extends BaseFrontEndController
 
     // Private Methods
     // =========================================================================
+
+    private function _getCpOrder(mixed $orderId): Order
+    {
+        $request = Craft::$app->getRequest();
+        $user = Craft::$app->getUser();
+
+        // Selecting another order is only for staff managing vouchers on an order they're allowed to edit
+        if (!$request->getIsCpRequest() || !$user->checkPermission('giftVoucher-manageVouchers') || !$user->checkPermission('commerce-editOrders')) {
+            throw new ForbiddenHttpException('An order cannot be selected for this request.');
+        }
+
+        $orderId = filter_var($orderId, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        if ($orderId === false) {
+            throw new BadRequestHttpException('Invalid order ID.');
+        }
+
+        $order = Commerce::getInstance()->getOrders()->getOrderById($orderId);
+
+        if (!$order) {
+            throw new NotFoundHttpException('Order not found.');
+        }
+
+        // The control panel only offers voucher management for incomplete orders
+        if ($order->isCompleted) {
+            throw new ForbiddenHttpException('Vouchers cannot be managed for a completed order.');
+        }
+
+        return $order;
+    }
 
     private function _returnCart(): ?Response
     {

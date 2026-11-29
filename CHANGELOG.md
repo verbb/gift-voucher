@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The `orderId` parameter on the voucher cart actions now only applies to control panel users who can manage vouchers and edit orders.
+
+### Fixed
+- Fixed a high-severity authorization vulnerability affecting Commerce orders.
+
 ## 3.0.24 - 2026-11-24
 
 ### Removed

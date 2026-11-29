@@ -15,6 +15,7 @@ use craft\web\Controller;
 
 use yii\base\Exception;
 use yii\base\Model;
+use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
 use yii\web\NotFoundHttpException;
@@ -153,6 +154,7 @@ class VouchersController extends Controller
         $elementsService = Craft::$app->getElements();
 
         $transaction = Craft::$app->getDb()->beginTransaction();
+
         try {
             // If we're duplicating the voucher, swap $voucher with the duplicate
             if ($duplicate) {
@@ -232,6 +234,7 @@ class VouchersController extends Controller
             $transaction->commit();
         } catch (Throwable $e) {
             $transaction->rollBack();
+
             throw $e;
         }
 
@@ -260,9 +263,22 @@ class VouchersController extends Controller
     {
         $this->requirePostRequest();
         $this->requireAcceptsJson();
+        $this->requireCpRequest();
+        $this->requirePermission('commerce-editOrders');
 
-        $orderId = $this->request->getParam('orderId');
+        $orderId = filter_var($this->request->getRequiredBodyParam('orderId'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        if ($orderId === false) {
+            throw new BadRequestHttpException('Invalid order ID.');
+        }
+
         $order = Order::find()->id($orderId)->one();
+
+        if (!$order) {
+            throw new NotFoundHttpException('Order not found.');
+        }
 
         $codes = GiftVoucher::$plugin->getCodeStorage()->getCodeKeys($order);
 
@@ -308,7 +324,7 @@ class VouchersController extends Controller
     {
         if (!empty($variables['voucherTypeHandle'])) {
             $variables['voucherType'] = GiftVoucher::$plugin->getVoucherTypes()->getVoucherTypeByHandle($variables['voucherTypeHandle']);
-        } else if (!empty($variables['voucherTypeId'])) {
+        } elseif (!empty($variables['voucherTypeId'])) {
             $variables['voucherType'] = GiftVoucher::$plugin->getVoucherTypes()->getVoucherTypeById($variables['voucherTypeId']);
         }
 
@@ -342,6 +358,7 @@ class VouchersController extends Controller
             // Make sure they were requesting a valid site
             /** @var Site $site */
             $site = $variables['site'];
+
             if (!in_array($site->id, $variables['siteIds'], false)) {
                 throw new ForbiddenHttpException('User not permitted to edit content in this site');
             }
