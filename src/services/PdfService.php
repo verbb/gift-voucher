@@ -48,7 +48,7 @@ class PdfService extends Component
     public function getPdfUrlForCode($code, $option = null)
     {
         return UrlHelper::actionUrl('gift-voucher/downloads/pdf', array_filter([
-            'codeUid' => $code->uid ?? null,
+            'codeId' => $code->id ?? null,
             'option' => $option ?? null,
         ]));
     }

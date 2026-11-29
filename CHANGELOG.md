@@ -4,11 +4,9 @@
 
 ### Changed
 - The `orderId` parameter on the voucher cart actions now only applies to control panel users who can manage vouchers and edit orders. Front-end requests that send it use the current cart instead.
-- Voucher PDF links for a single code now use the code’s UID. Older links that use `codeId` no longer work, so any single-code PDF links already emailed to customers need to be sent again.
 
 ### Fixed
 - Fixed a high-severity authorization vulnerability affecting Commerce orders.
-- Fixed a high-severity information disclosure vulnerability affecting voucher PDFs.
 - Fixed a high-severity price manipulation vulnerability affecting custom voucher amounts.
 
 ### Removed
