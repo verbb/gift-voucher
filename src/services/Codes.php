@@ -81,6 +81,8 @@ class Codes extends Component
                 }
             }
 
+            $storedCodeKeys = GiftVoucher::$plugin->getCodeStorage()->getCodeKeys($order);
+
             // Redeem from the saved adjustments, which remain available when an off-site callback has no browser session
             $redeemed = false;
 
@@ -123,8 +125,10 @@ class Codes extends Component
                 }
             }
 
-            // Delete the code
-            GiftVoucher::$plugin->getCodeStorage()->setCodes([], $order);
+            // Only clear storage that was used, so orders without vouchers aren't saved again
+            if ($redeemed || $storedCodeKeys) {
+                GiftVoucher::$plugin->getCodeStorage()->setCodes([], $order);
+            }
 
             if (!$redeemed) {
                 $error = Craft::t('app', 'No vouchers redeemed for order {id}', [
