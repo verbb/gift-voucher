@@ -7,6 +7,7 @@
 
 ### Fixed
 - Fixed a high-severity authorization vulnerability affecting Commerce orders.
+- Fixed a high-severity price manipulation vulnerability.
 
 ## 3.0.24 - 2026-11-24
 

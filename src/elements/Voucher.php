@@ -631,7 +631,8 @@ class Voucher extends Purchasable
         if ($lineItem->purchasable === $this && $lineItem->purchasable->customAmount) {
             $options = $lineItem->options;
 
-            if (isset($options['amount'])) {
+            // A zero or negative amount would lower the price of everything else in the cart
+            if (isset($options['amount']) && is_numeric($options['amount']) && $options['amount'] > 0) {
                 $lineItem->price = $options['amount'];
                 $lineItem->salePrice = $options['amount'];
             }
@@ -665,36 +666,36 @@ class Voucher extends Purchasable
 
         switch ($attribute) {
             case 'type':
-            {
-                return ($voucherType ? Craft::t('site', $voucherType->name) : '');
-            }
+                {
+                    return ($voucherType ? Craft::t('site', $voucherType->name) : '');
+                }
             case 'taxCategory':
-            {
-                $taxCategory = $this->getTaxCategory();
+                {
+                    $taxCategory = $this->getTaxCategory();
 
-                return ($taxCategory ? Craft::t('site', $taxCategory->name) : '');
-            }
+                    return ($taxCategory ? Craft::t('site', $taxCategory->name) : '');
+                }
             case 'shippingCategory':
-            {
-                $shippingCategory = $this->getShippingCategory();
+                {
+                    $shippingCategory = $this->getShippingCategory();
 
-                return ($shippingCategory ? Craft::t('site', $shippingCategory->name) : '');
-            }
+                    return ($shippingCategory ? Craft::t('site', $shippingCategory->name) : '');
+                }
             case 'defaultPrice':
-            {
-                $code = Commerce::getInstance()->getPaymentCurrencies()->getPrimaryPaymentCurrencyIso();
+                {
+                    $code = Commerce::getInstance()->getPaymentCurrencies()->getPrimaryPaymentCurrencyIso();
 
-                return Craft::$app->getLocale()->getFormatter()->asCurrency($this->$attribute, strtoupper($code));
-            }
+                    return Craft::$app->getLocale()->getFormatter()->asCurrency($this->$attribute, strtoupper($code));
+                }
             case 'availableForPurchase':
             case 'promotable':
-            {
-                return ($this->$attribute ? '<span data-icon="check" title="' . Craft::t('gift-voucher', 'Yes') . '"></span>' : '');
-            }
+                {
+                    return ($this->$attribute ? '<span data-icon="check" title="' . Craft::t('gift-voucher', 'Yes') . '"></span>' : '');
+                }
             default:
-            {
-                return parent::tableAttributeHtml($attribute);
-            }
+                {
+                    return parent::tableAttributeHtml($attribute);
+                }
         }
     }
 }
