@@ -626,7 +626,8 @@ class Voucher extends Purchasable
         if ($lineItem->purchasable === $this && $lineItem->purchasable->customAmount) {
             $options = $lineItem->options;
 
-            if (isset($options['amount'])) {
+            // A zero or negative amount would lower the price of everything else in the cart
+            if (isset($options['amount']) && is_numeric($options['amount']) && $options['amount'] > 0) {
                 $lineItem->price = $options['amount'];
             }
         }
