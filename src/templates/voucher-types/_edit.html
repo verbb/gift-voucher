@@ -162,10 +162,13 @@
     {% js %}
         new Craft.HandleGenerator('#name', '#handle');
 
-        {% for site in craft.app.sites.getAllSites() %}
-            new Craft.UriFormatGenerator('#name', '#sites tr[data-id="{{ site.handle }}"] textarea[name$="[uriFormat]"]', { suffix: '/{slug}' });
-            new Craft.UriFormatGenerator('#name', '#sites tr[data-id="{{ site.handle }}"] textarea[name$="[template]"]', { suffix: '/_voucher' });
-        {% endfor %}
+        {# Only admins can set URI formats, so don't fill them in for anyone else #}
+        {% if currentUser.admin %}
+            {% for site in craft.app.sites.getAllSites() %}
+                new Craft.UriFormatGenerator('#name', '#sites tr[data-id="{{ site.handle }}"] textarea[name$="[uriFormat]"]', { suffix: '/{slug}' });
+                new Craft.UriFormatGenerator('#name', '#sites tr[data-id="{{ site.handle }}"] textarea[name$="[template]"]', { suffix: '/_voucher' });
+            {% endfor %}
+        {% endif %}
 
     {% endjs %}
 {% endif %}
