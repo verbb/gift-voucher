@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- The `orderId` parameter on the voucher cart actions now only applies to control panel users who can manage vouchers and edit orders.
+- The `orderId` parameter on the voucher cart actions is now ignored on front-end requests, and only applies to control panel users who can manage vouchers and edit orders.
 - Only admins can now change a voucher type’s URI format.
 - Voucher code listings, selectors and searches in the control panel now require the “Manage codes” permission.
 

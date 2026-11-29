@@ -32,10 +32,11 @@ class CartController extends BaseFrontEndController
 
         $this->_cartVariable = Commerce::getInstance()->getSettings()->cartVariable;
 
-        $orderId = Craft::$app->getRequest()->getParam('orderId');
+        $request = Craft::$app->getRequest();
+        $orderId = $request->getParam('orderId');
 
-        // The control panel order screen passes in the order being edited. Every other request works on the current cart.
-        if ($orderId !== null) {
+        // The control panel order screen passes in the order being edited. Front-end requests always work on the current cart.
+        if ($request->getIsCpRequest() && $orderId !== null && $orderId !== '') {
             $this->_cart = $this->_getCpOrder($orderId);
         } else {
             $this->_cart = Commerce::getInstance()->getCarts()->getCart();
