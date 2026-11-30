@@ -7,7 +7,7 @@
 - With order-based code storage, the order’s Gift Voucher Code field can now only be changed in the control panel by users who can edit orders and manage codes.
 
 ### Fixed
-- Fixed a high-severity authorization vulnerability affecting Commerce orders.
+- Fixed a critical-severity authorization vulnerability affecting Commerce orders.
 - Fixed a high-severity price manipulation vulnerability.
 - Fixed a high-severity stored-value authorization vulnerability affecting order-based code storage.
 - Fixed a high-severity stored-value accounting vulnerability.
