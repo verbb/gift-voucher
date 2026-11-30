@@ -6,8 +6,8 @@
 - The `orderId` parameter on the voucher cart actions now only applies to control panel users who can manage vouchers and edit orders. Front-end requests that send it use the current cart instead.
 
 ### Fixed
-- Fixed a critical-severity authorization vulnerability affecting Commerce orders.
-- Fixed a high-severity price manipulation vulnerability affecting custom voucher amounts.
+- Fixed a critical-severity authorization vulnerability affecting Commerce orders. ([GHSA-7p57-rcrw-9rqm](https://github.com/verbb/gift-voucher/security/advisories/GHSA-7p57-rcrw-9rqm))
+- Fixed a high-severity price manipulation vulnerability affecting custom voucher amounts. ([GHSA-4954-mjg4-gx8m](https://github.com/verbb/gift-voucher/security/advisories/GHSA-4954-mjg4-gx8m))
 
 ### Removed
 - Removed install tracking from the welcome page.
