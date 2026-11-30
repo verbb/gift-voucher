@@ -85,14 +85,14 @@
 - Fixed a low-severity authorization vulnerability affecting site-specific voucher content.
 - Fixed a low-severity information disclosure vulnerability affecting scheduled and expired vouchers.
 
-## 4.0.20 - 2026-09-30
+## 4.0.20 - 2026-09-30 [CRITICAL]
 
 ### Changed
 - Route plugin settings through the plugin’s authorized settings controller.
 
 ### Fixed
 - Fixed a high-severity stored-value accounting vulnerability.
-- Fixed a high-severity authorization vulnerability affecting Commerce orders.
+- Fixed a critical-severity authorization vulnerability affecting Commerce orders.
 - Fixed an information disclosure vulnerability affecting voucher code access.
 - Fixed an XSS vulnerability.
 
