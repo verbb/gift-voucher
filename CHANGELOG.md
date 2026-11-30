@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.25 - 2026-11-30 [CRITICAL]
 
 ### Changed
 - The `orderId` parameter on the voucher cart actions is now ignored on front-end requests, and only applies to control panel users who can manage vouchers and edit orders.
