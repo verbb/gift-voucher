@@ -7,8 +7,8 @@
 - With order-based code storage, the order’s Gift Voucher Code field can now only be changed in the control panel by users who can edit orders and manage codes.
 
 ### Fixed
-- Fixed a critical-severity authorization vulnerability affecting Commerce orders.
-- Fixed a high-severity price manipulation vulnerability.
+- Fixed a critical-severity authorization vulnerability affecting Commerce orders. ([GHSA-7p57-rcrw-9rqm](https://github.com/verbb/gift-voucher/security/advisories/GHSA-7p57-rcrw-9rqm))
+- Fixed a high-severity price manipulation vulnerability. ([GHSA-4954-mjg4-gx8m](https://github.com/verbb/gift-voucher/security/advisories/GHSA-4954-mjg4-gx8m))
 - Fixed a high-severity stored-value authorization vulnerability affecting order-based code storage.
 - Fixed a high-severity stored-value accounting vulnerability.
 
