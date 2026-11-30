@@ -6,7 +6,7 @@
 - The `orderId` parameter on the voucher cart actions now only applies to control panel users who can manage vouchers and edit orders. Front-end requests that send it use the current cart instead.
 
 ### Fixed
-- Fixed a high-severity authorization vulnerability affecting Commerce orders.
+- Fixed a critical-severity authorization vulnerability affecting Commerce orders.
 - Fixed a high-severity price manipulation vulnerability affecting custom voucher amounts.
 
 ### Removed
