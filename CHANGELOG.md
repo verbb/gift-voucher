@@ -3,7 +3,7 @@
 ## 4.1.1 - 2026-11-30
 
 ### Fixed
-- Fixed a high-severity price manipulation vulnerability.
+- Fixed a high-severity price manipulation vulnerability. ([GHSA-4954-mjg4-gx8m](https://github.com/verbb/gift-voucher/security/advisories/GHSA-4954-mjg4-gx8m))
 
 ## 4.1.0 - 2026-11-24
 
@@ -92,7 +92,7 @@
 
 ### Fixed
 - Fixed a high-severity stored-value accounting vulnerability.
-- Fixed a critical-severity authorization vulnerability affecting Commerce orders.
+- Fixed a critical-severity authorization vulnerability affecting Commerce orders. ([GHSA-7p57-rcrw-9rqm](https://github.com/verbb/gift-voucher/security/advisories/GHSA-7p57-rcrw-9rqm))
 - Fixed an information disclosure vulnerability affecting voucher code access.
 - Fixed an XSS vulnerability.
 
