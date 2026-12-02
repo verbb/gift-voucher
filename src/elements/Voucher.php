@@ -399,6 +399,18 @@ class Voucher extends Purchasable
         return $voucherType ? $voucherType->getVoucherFieldLayout() : null;
     }
 
+    public function getSupportedSites(): array
+    {
+        $voucherType = $this->getType();
+
+        if (!$voucherType) {
+            return parent::getSupportedSites();
+        }
+
+        // Only propagate to the sites the voucher type is enabled for
+        return array_keys($voucherType->getSiteSettings());
+    }
+
     public function getUriFormat(): ?string
     {
         $voucherTypeSiteSettings = $this->getType()->getSiteSettings();
