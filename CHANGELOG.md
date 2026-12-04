@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.1.2 - 2026-12-05
 
 ### Fixed
 - Fixed vouchers failing to save on multi-site installs when their voucher type wasn't enabled for every site. Vouchers now only propagate to the sites their voucher type is enabled for. ([#153](https://github.com/verbb/gift-voucher/issues/153))
