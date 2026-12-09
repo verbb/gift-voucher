@@ -41,5 +41,8 @@
         "handle": "gift-voucher",
         "changelogUrl": "https://raw.githubusercontent.com/verbb/gift-voucher/craft-5/CHANGELOG.md",
         "class": "verbb\\giftvoucher\\GiftVoucher"
+    },
+    "config": {
+        "sort-packages": true
     }
 }
