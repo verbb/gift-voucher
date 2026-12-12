@@ -30,7 +30,7 @@ namespace craft\commerce\controllers {
         protected function requirePostRequest(): void {}
         protected function requirePermission($permission): void {}
         protected function asJson($data): \yii\web\Response { return new \yii\web\Response(['data' => $data, 'charset' => 'UTF-8']); }
-        protected function cartArray($cart): array { return []; }
+        protected function cartArray(\craft\commerce\elements\Order $cart): array { return []; }
     }
 }
 namespace craft\commerce {
@@ -110,6 +110,8 @@ namespace {
         public function getIdentity(): object { return new \stdClass(); }
         public function getOrderPermissions(): self { return $this; }
         public function canManage($order, $user): bool { return true; }
+        public function getCodeMasking(): self { return $this; }
+        public function withMaskedAdjustments(callable $callback): mixed { return $callback(); }
         public function getElements(): self { return $this; }
         public function saveElement($order, $validate = true): bool { return true; }
         public function getCodes(): self { return $this; }

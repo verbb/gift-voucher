@@ -46,9 +46,10 @@ class CartController extends BaseFrontEndController
     public function actionAddCode(): ?Response
     {
         $this->requirePostRequest();
+
         $this->_cart = $this->resolveOrder();
 
-        $voucherCode = $this->_getVoucherCode();
+        $voucherCode = $this->getVoucherCode();
 
         if ($voucherCode === null) {
             return $this->_returnCart();
@@ -94,9 +95,10 @@ class CartController extends BaseFrontEndController
     public function actionRemoveCode(): ?Response
     {
         $this->requirePostRequest();
+
         $this->_cart = $this->resolveOrder();
 
-        $voucherCode = $this->_getVoucherCode();
+        $voucherCode = $this->getVoucherCode();
 
         if ($voucherCode === null) {
             return $this->_returnCart();
@@ -120,11 +122,7 @@ class CartController extends BaseFrontEndController
         return Commerce::getInstance()->getCarts()->getCart();
     }
 
-
-    // Private Methods
-    // =========================================================================
-
-    private function _getVoucherCode(): ?string
+    protected function getVoucherCode(): ?string
     {
         $voucherCode = $this->request->getParam('voucherCode');
 
@@ -147,6 +145,10 @@ class CartController extends BaseFrontEndController
 
         return $voucherCode;
     }
+
+
+    // Private Methods
+    // =========================================================================
 
     private function _returnCart(): ?Response
     {

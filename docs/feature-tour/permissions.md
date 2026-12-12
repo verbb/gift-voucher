@@ -14,7 +14,7 @@ Gift Voucher's permissions separate the vouchers you sell from the codes custome
 
 Each voucher type gets its own **Manage “{type}” vouchers** permission, generated from the voucher types you've created in **Gift Voucher → Voucher Types** and nested under **Manage vouchers**. A new voucher type adds a new permission, which nobody but admins holds until you grant it. **Manage vouchers** on its own opens the Vouchers screen, but someone needs a voucher type's permission to see or change its vouchers.
 
-**Bulk generate codes** needs **Manage codes** as well. Without **Manage codes**, codes are hidden everywhere in the control panel, including element indexes, relation fields and search, and are shown only as "Voucher code".
+**Bulk generate codes** needs **Manage codes** as well. Without **Manage codes**, codes are hidden everywhere in the control panel, including element indexes, relation fields and search, and are shown only as "Voucher code". The exceptions are a Commerce order's page, its **Manage gift vouchers** window and **Expanded** order exports, which show the last four characters of a code so staff can tell codes apart. Codes shorter than eight characters are hidden completely there.
 
 Admins can always do all of this. **Voucher Types** and **Settings** are for admins only, and **Settings** only appears where Craft's `allowAdminChanges` setting is on.
 

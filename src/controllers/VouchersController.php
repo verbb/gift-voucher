@@ -2,6 +2,7 @@
 namespace verbb\giftvoucher\controllers;
 
 use verbb\giftvoucher\GiftVoucher;
+use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\elements\Voucher;
 use verbb\giftvoucher\helpers\VoucherHelper;
 
@@ -286,11 +287,15 @@ class VouchersController extends Controller
             throw new ForbiddenHttpException('You are not authorized to manage vouchers for this order.');
         }
 
-        $codes = GiftVoucher::$plugin->getCodeStorage()->getCodeKeys($order);
+        $codeMasking = GiftVoucher::$plugin->getCodeMasking();
+        $canViewCodes = $codeMasking->canViewCodes();
 
         $variables = [
             'order' => $order,
-            'codes' => $codes,
+            'codes' => array_map(static fn(Code $code): array => [
+                'id' => $code->id,
+                'label' => $canViewCodes ? $code->codeKey : $codeMasking->maskCode($code->codeKey),
+            ], GiftVoucher::$plugin->getCodeStorage()->getCodes($order)),
         ];
 
         $html = $this->getView()->renderTemplate('gift-voucher/vouchers/_modal', $variables);

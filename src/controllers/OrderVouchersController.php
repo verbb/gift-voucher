@@ -52,4 +52,29 @@ class OrderVouchersController extends CartController
 
         return $order;
     }
+
+    protected function getVoucherCode(): ?string
+    {
+        $codeId = $this->request->getParam('codeId');
+
+        if ($codeId === null) {
+            return parent::getVoucherCode();
+        }
+
+        // Staff without Manage codes don't have the code itself, so the order's voucher list identifies it by ID.
+        foreach (GiftVoucher::$plugin->getCodeStorage()->getCodes($this->_cart) as $code) {
+            if (is_scalar($codeId) && (string)$code->id === (string)$codeId) {
+                return $code->codeKey;
+            }
+        }
+
+        $this->_cart->addErrors(['voucherCode' => Craft::t('gift-voucher', 'Voucher code is not valid')]);
+
+        return null;
+    }
+
+    protected function cartArray(Order $cart): array
+    {
+        return GiftVoucher::$plugin->getCodeMasking()->withMaskedAdjustments(fn(): array => parent::cartArray($cart));
+    }
 }

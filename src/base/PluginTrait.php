@@ -3,6 +3,7 @@ namespace verbb\giftvoucher\base;
 
 use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\integrations\klaviyoconnect\KlaviyoConnect;
+use verbb\giftvoucher\services\CodeMasking;
 use verbb\giftvoucher\services\Codes;
 use verbb\giftvoucher\services\OrderPermissions;
 use verbb\giftvoucher\services\Pdf;
@@ -39,6 +40,7 @@ trait PluginTrait
 
         return [
             'components' => [
+                'codeMasking' => CodeMasking::class,
                 'codes' => Codes::class,
                 'klaviyoConnect' => KlaviyoConnect::class,
                 'orderPermissions' => OrderPermissions::class,
@@ -59,6 +61,11 @@ trait PluginTrait
     public function getCodes(): Codes
     {
         return $this->get('codes');
+    }
+
+    public function getCodeMasking(): CodeMasking
+    {
+        return $this->get('codeMasking');
     }
 
     public function getPdf(): Pdf

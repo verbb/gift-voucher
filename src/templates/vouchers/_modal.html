@@ -6,8 +6,8 @@
     <table>
         {% for code in codes %}
             <tr>
-                <td><code>{{ code }}</code></td>
-                <td><button type="button" class="btn small" data-icon="remove" data-code="{{ code }}"></button></td>
+                <td><code>{{ code.label }}</code></td>
+                <td><button type="button" class="btn small" data-icon="remove" data-code-id="{{ code.id }}"></button></td>
             </tr>
         {% endfor %}
     </table>

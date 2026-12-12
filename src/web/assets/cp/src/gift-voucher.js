@@ -77,7 +77,7 @@ Craft.GiftVoucher.GiftVouchersModal = Garnish.Modal.extend({
                 this.$body.html(response.data.html);
             });
 
-        $(this.$form).on('click', '[data-code]', $.proxy(this.removeCode, this));
+        $(this.$form).on('click', '[data-code-id]', $.proxy(this.removeCode, this));
     },
 
     onFadeOut() {
@@ -93,7 +93,7 @@ Craft.GiftVoucher.GiftVouchersModal = Garnish.Modal.extend({
         e.preventDefault();
 
         var data = {
-            voucherCode: e.currentTarget.getAttribute('data-code'),
+            codeId: e.currentTarget.getAttribute('data-code-id'),
             orderId: this.getOrderId(),
         };
 
