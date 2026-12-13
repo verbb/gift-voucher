@@ -37,17 +37,23 @@ class Session extends Component implements CodeStorageInterface
     {
         $code = CodeHelper::getCode($code);
 
-        if ($code !== null && $this->_hasSession()) {
-            $codeKeys = $this->getCodeKeys($order);
-            $codeKeys[] = $code->codeKey;
-            $codeKeys = array_unique($codeKeys);
-
-            SessionHelper::set($this->_getCacheKey($order), $codeKeys);
-
-            return true;
+        if ($code === null || Craft::$app->getRequest()->getIsConsoleRequest()) {
+            return false;
         }
 
-        return false;
+        // Codes are stored per order ID, so a cart that hasn't been saved yet needs an ID before the code can be read back.
+        if (!$order->id && !Craft::$app->getElements()->saveElement($order, false)) {
+            return false;
+        }
+
+        // Unlike reads, adding a code starts the session when the visitor doesn't have one yet.
+        $codeKeys = $this->getCodeKeys($order);
+        $codeKeys[] = $code->codeKey;
+        $codeKeys = array_unique($codeKeys);
+
+        SessionHelper::set($this->_getCacheKey($order), $codeKeys);
+
+        return true;
     }
 
     /**
