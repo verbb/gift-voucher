@@ -19,6 +19,7 @@
 - Fixed voucher types saved or deleted in a request (such as in a migration) not being reflected in voucher type lookups for the rest of that request, which caused errors when saving vouchers of a newly created type.
 - Fixed voucher codes not being applied when added before the cart was saved, or by a visitor without a session yet, such as when following an auto-redeem voucher link.
 - Fixed gift vouchers still applying alongside a Commerce discount set to stop processing when its coupon code was entered in a different letter case.
+- Fixed slow cart updates and high memory use for carts with a voucher code when a discount that stops subsequent discounts has many coupons.
 
 ## 4.1.2 - 2026-12-05
 

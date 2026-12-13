@@ -7,10 +7,12 @@ use verbb\giftvoucher\events\VoucherAdjustmentsEvent;
 
 use Craft;
 use craft\base\Component;
-use craft\helpers\ArrayHelper;
+use craft\db\Query;
+use craft\helpers\Db;
 
 use craft\commerce\Plugin as Commerce;
 use craft\commerce\base\AdjusterInterface;
+use craft\commerce\db\Table;
 use craft\commerce\elements\Order;
 use craft\commerce\models\OrderAdjustment;
 
@@ -65,21 +67,29 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
             }
         }
 
-        // Check to see if there's any discounts that should stop processing
-        if ($settings->stopProcessing) {
+        // Check to see if the order's coupon belongs to a discount that should stop processing. Look up only the
+        // order's own coupon, as loading every coupon of every discount gets slow with thousands of generated codes.
+        if ($settings->stopProcessing && $order->couponCode) {
+            // Commerce matches coupon codes case-insensitively and stores the code as the customer typed it, so look it
+            // up the same way. Codes that differ only in case can coexist on PostgreSQL, so check every match.
+            $coupons = (new Query())
+                ->select(['code', 'discountId'])
+                ->from(Table::COUPONS)
+                ->where(Db::parseParam('code', Db::escapeParam($order->couponCode), caseInsensitive: true))
+                ->all();
+
             $discounts = Commerce::getInstance()->getDiscounts()->getAllDiscounts();
 
-            foreach ($discounts as $discount) {
-                // Is this discount set to stop processing?
-                if ($discount->stopProcessing) {
-                    // Get all the coupon codes for the discount
-                    $codes = ArrayHelper::getColumn($discount->getCoupons(), 'code');
+            foreach ($coupons as $coupon) {
+                // Use Commerce's own comparison, as database collations can also match accents or trailing spaces
+                if (strcasecmp($coupon['code'], $order->couponCode) !== 0) {
+                    continue;
+                }
 
-                    // Is this discount applied on the order? Commerce matches coupon codes case-insensitively and
-                    // stores the code as the customer typed it, so compare the same way.
-                    if ($order->couponCode && ArrayHelper::contains($codes, fn($code) => strcasecmp($code, $order->couponCode) === 0)) {
-                        return [];
-                    }
+                $discount = $discounts->firstWhere('id', $coupon['discountId']);
+
+                if ($discount && $discount->stopProcessing) {
+                    return [];
                 }
             }
         }
