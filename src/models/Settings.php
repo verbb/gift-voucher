@@ -54,6 +54,7 @@ class Settings extends Model
         $rules[] = [['expiry', 'codeKeyLength'], 'integer'];
         $rules[] = [['maxVoucherCodesPerOrder'], 'required'];
         $rules[] = [['maxVoucherCodesPerOrder'], 'integer', 'min' => 1];
+        $rules[] = [['codeKeyCharacters'], 'required'];
 
         return $rules;
     }

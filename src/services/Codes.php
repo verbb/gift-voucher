@@ -6,6 +6,7 @@ use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\elements\Voucher;
 use verbb\giftvoucher\events\MatchCodeEvent;
 use verbb\giftvoucher\events\PopulateCodeFromLineItemEvent;
+use verbb\giftvoucher\models\Settings;
 
 use Craft;
 use craft\base\Element;
@@ -311,10 +312,18 @@ class Codes extends Component
         $codeAlphabet = GiftVoucher::$plugin->getSettings()->codeKeyCharacters;
         $keyLength = GiftVoucher::$plugin->getSettings()->codeKeyLength;
 
+        // Pick whole characters, so multibyte characters such as Å never produce invalid UTF-8 keys.
+        $characters = mb_str_split($codeAlphabet);
+
+        // A blank value (saved before the setting was validated, or set in the config file) has nothing to pick from.
+        if (!$characters) {
+            $characters = mb_str_split((new Settings())->codeKeyCharacters);
+        }
+
         $codeKey = '';
 
         for ($i = 0; $i < $keyLength; $i++) {
-            $codeKey .= $codeAlphabet[random_int(0, strlen($codeAlphabet) - 1)];
+            $codeKey .= $characters[random_int(0, count($characters) - 1)];
         }
 
         return $codeKey;

@@ -12,6 +12,7 @@
 - Fixed gift voucher codes being debited for included tax that Commerce removes (for addresses outside the tax zone or with a valid VAT ID) when vouchers apply before tax, which could also leave the order total below zero.
 - Fixed customers paying the wrong amount for a custom amount voucher that also has its own price, when a Commerce sale applied.
 - Fixed voucher codes not being generated or redeemed when a completed order contained a custom line item. ([#136](https://github.com/verbb/gift-voucher/issues/136))
+- Fixed voucher codes not being generated when the “Voucher Code Characters” setting contained accented or other non-ASCII characters, or was blank.
 
 ## 4.1.2 - 2026-12-05
 
