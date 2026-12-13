@@ -249,6 +249,11 @@ class Codes extends Component
             return;
         }
 
+        // Codes for a completed order were generated at checkout, so a later code field layout change mustn't stop the order being updated
+        if ($lineItem->getOrder()?->isCompleted) {
+            return;
+        }
+
         $purchasable = $lineItem->getPurchasable();
 
         // make sure it's a Voucher

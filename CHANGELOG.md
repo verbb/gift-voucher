@@ -29,6 +29,7 @@
 - Fixed the “Voucher Code Character Length” setting accepting a blank, zero or negative value, which caused voucher code generation to hang.
 - Fixed changing a voucher code's voucher in the control panel not being saved.
 - Fixed voucher code amounts in the control panel saving the wrong value when left blank, entered with a thousands separator, or entered in a comma-decimal locale. Amounts are now read in the user's number format and must be 0 or more.
+- Fixed completed orders containing vouchers failing to save after a required field was added to the voucher code field layout.
 
 ## 4.1.2 - 2026-12-05
 
