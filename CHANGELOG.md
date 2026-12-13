@@ -25,6 +25,7 @@
 - Fixed the Klaviyo Connect integration throwing an error for orders containing a Commerce custom line item.
 - Fixed code queries filtered by `voucher` returning every code when no voucher matched the SKU, or when the voucher wasn't saved yet.
 - Fixed an error on the Vouchers index when showing the Price column.
+- Fixed values for code fields that use a “Gift Voucher” condition not being saved, as the condition never matched the code's voucher.
 
 ## 4.1.2 - 2026-12-05
 

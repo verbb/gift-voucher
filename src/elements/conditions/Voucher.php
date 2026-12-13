@@ -8,6 +8,7 @@ use craft\base\conditions\BaseElementSelectConditionRule;
 use craft\base\ElementInterface;
 use craft\elements\conditions\ElementConditionRuleInterface;
 use craft\elements\db\ElementQueryInterface;
+use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\elements\db\CodeQuery;
 use verbb\giftvoucher\elements\Voucher as ElementsVoucher;
 
@@ -34,8 +35,9 @@ final class Voucher extends BaseElementSelectConditionRule implements ElementCon
 
     public function matchElement(ElementInterface $element): bool
     {
-        /** @var ElementsVoucher $element */
-        return $this->matchValue($element->id);
+        // The rule is for codes, so compare the voucher the code belongs to, as `modifyQuery()` does.
+        /** @var Code $element */
+        return $this->matchValue($element->voucherId);
     }
 
     protected function elementType(): string
