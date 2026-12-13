@@ -175,8 +175,8 @@ Below we've prepared a ready-to-go template, complete with provided CSS to get y
                 <div class="field-expiry">Valid from {{ code.voucher.dateCreated | date("M j, Y") }} to {{ code.expiryDate | date("M j, Y") }}</div>
             {% endif %}
 
-            {% if order and order.customer.user %}
-                <div class="field-customer">Gifted by {{ order.customer.user.name }}</div>
+            {% if order and order.customer %}
+                <div class="field-customer">Gifted by {{ order.customer.fullName ?: order.customer.email }}</div>
             {% endif %}
         </div>
     </div>
