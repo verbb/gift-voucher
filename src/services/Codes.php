@@ -63,6 +63,11 @@ class Codes extends Component
             $order = $event->sender;
 
             foreach ($order->lineItems as $lineItem) {
+                // Commerce throws when asked for a custom line item's purchasable, which would skip redemption below.
+                if ($lineItem->type === LineItemType::Custom) {
+                    continue;
+                }
+
                 $purchasable = $lineItem->purchasable ?? null;
                 $quantity = $lineItem->qty;
 
