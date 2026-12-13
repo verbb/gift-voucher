@@ -21,6 +21,8 @@
 - Fixed gift vouchers still applying alongside a Commerce discount set to stop processing when its coupon code was entered in a different letter case.
 - Fixed slow cart updates and high memory use for carts with a voucher code when a discount that stops subsequent discounts has many coupons.
 - Fixed recalculating a completed order in the control panel removing the voucher that was redeemed on it.
+- Fixed `craft.giftVoucher.isVoucher()` and `craft.giftVoucher.getPdfUrl()` throwing an error for orders containing a Commerce custom line item.
+- Fixed the Klaviyo Connect integration throwing an error for orders containing a Commerce custom line item.
 
 ## 4.1.2 - 2026-12-05
 

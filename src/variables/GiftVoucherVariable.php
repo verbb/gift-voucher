@@ -13,6 +13,7 @@ use craft\elements\db\ElementQueryInterface;
 
 use craft\commerce\Plugin as Commerce;
 use craft\commerce\elements\Order;
+use craft\commerce\enums\LineItemType;
 use craft\commerce\models\LineItem;
 use craft\commerce\models\OrderAdjustment;
 
@@ -72,6 +73,14 @@ class GiftVoucherVariable
 
     public function isVoucher(LineItem $lineItem): bool
     {
+        // Custom line items (Commerce 5.1+) have no purchasable, and Commerce throws when one is requested.
+        // Checking the enum instance first keeps this safe on Commerce versions without line item types.
+        $type = $lineItem->type ?? null;
+
+        if ($type instanceof LineItemType && $type === LineItemType::Custom) {
+            return false;
+        }
+
         if ($lineItem->purchasable) {
             return $lineItem->purchasable::class === Voucher::class;
         }
