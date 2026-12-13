@@ -172,6 +172,13 @@ class CodeMasking extends Component
             }
         }
 
+        // Recalculating a completed order can restore a voucher it redeemed, which only its reservations still record.
+        foreach ($order->isCompleted ? GiftVoucher::$plugin->getReservations()->getOrderCodes($order) : [] as $orderCode) {
+            if ($matches($orderCode['code']->codeKey, $orderCode['code']->id)) {
+                return ['codeKey' => $orderCode['code']->codeKey, 'uid' => $orderCode['code']->uid];
+            }
+        }
+
         return null;
     }
 }

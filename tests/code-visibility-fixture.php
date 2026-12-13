@@ -3,6 +3,7 @@
 $craftPath = getenv('GIFT_VOUCHER_TEST_CRAFT');
 $voucherId = (int)getenv('GIFT_VOUCHER_TEST_VOUCHER_ID');
 $purchasableId = (int)getenv('GIFT_VOUCHER_TEST_PURCHASABLE_ID');
+
 if (!$craftPath || !$voucherId || !$purchasableId) {
     throw new RuntimeException('Set GIFT_VOUCHER_TEST_CRAFT, GIFT_VOUCHER_TEST_VOUCHER_ID, and GIFT_VOUCHER_TEST_PURCHASABLE_ID for a development site.');
 }
@@ -41,7 +42,7 @@ $originalStorage = $plugin->getCodeStorage();
 $commerce->controllerNamespace = 'craft\\commerce\\controllers';
 $plugin->controllerNamespace = 'verbb\\giftvoucher\\controllers';
 
-$storage = new class extends Session {
+$storage = new class () extends Session {
     public array $codes = [];
 
     public function getCodes(Order $order): array
@@ -68,9 +69,11 @@ $transaction = $app->getDb()->beginTransaction();
 try {
     $newCode = static function(float $amount) use ($app, $voucherId): Code {
         $code = new Code(['voucherId' => $voucherId, 'codeKey' => 'FIXTURE' . strtoupper(bin2hex(random_bytes(6))), 'originalAmount' => $amount, 'currentAmount' => $amount, 'enabled' => true]);
+
         if (!$app->getElements()->saveElement($code)) {
             throw new RuntimeException(Json::encode($code->getErrors()));
         }
+
         return Code::find()->id($code->id)->one();
     };
     $newOrder = static function(array $codes, bool $completed) use ($app, $commerce, $storage, $purchasableId): Order {
@@ -79,20 +82,25 @@ try {
         $storage->codes[$order->number] = $codes;
         $order->setRecalculationMode(Order::RECALCULATION_MODE_ADJUSTMENTS_ONLY);
         $order->addLineItem($commerce->getLineItems()->create($order, ['purchasableId' => $purchasableId]));
+
         if (!$app->getElements()->saveElement($order, false)) {
             throw new RuntimeException(Json::encode($order->getErrors()));
         }
+
         if ($completed) {
             // A completed order, without running the site's own completion handlers.
             craft\helpers\Db::update('{{%commerce_orders}}', ['isCompleted' => true, 'dateOrdered' => craft\helpers\Db::prepareDateForDb(new DateTime()), 'orderStatusId' => $commerce->getOrderStatuses()->getDefaultOrderStatusId()], ['id' => $order->id]);
         }
+
         return Order::find()->id($order->id)->status(null)->one();
     };
     $newUser = static function(array $permissions) use ($app): User {
         $user = new User(['username' => 'fixture-' . bin2hex(random_bytes(4)), 'email' => bin2hex(random_bytes(4)) . '@example.test', 'active' => true]);
+
         if (!$app->getElements()->saveElement($user, false) || !$app->getUserPermissions()->saveUserPermissions($user->id, $permissions)) {
             throw new RuntimeException('Unable to save the test user.');
         }
+
         return User::find()->id($user->id)->status(null)->one();
     };
     // Runs a control panel action as a user, and returns its response with the page scripts it registered.
@@ -100,10 +108,12 @@ try {
         $request = new Request(['cookieValidationKey' => 'fixture', 'enableCsrfValidation' => false, 'isConsoleRequest' => false]);
         $request->setIsCpRequest(true);
         $request->getHeaders()->set('Accept', 'application/json');
+
         if ($body) {
             $request->getHeaders()->set('X-Http-Method-Override', 'POST');
             $raw ? $request->setRawBody(Json::encode($body)) : $request->setBodyParams($body);
         }
+
         $app->set('request', $request);
         $app->set('response', new Response());
         $app->set('view', craft\helpers\App::viewConfig());
@@ -113,6 +123,7 @@ try {
         (fn() => $this->_editableSiteIds = null)->call($app->getSites());
         Closure::bind(static fn() => craft\helpers\Cp::$_requestedSite = null, null, craft\helpers\Cp::class)();
         $response = $module->runAction($route, $params);
+
         return [$response, implode("\n", array_merge(...array_values($app->getView()->js ?: [[]])))];
     };
     $stored = static fn(Order $order): array => array_map(static fn($a): array => [$a->description, $a->sourceSnapshot['id'], $a->sourceSnapshot['codeKey'], $a->sourceSnapshot['uid'], (float)$a->amount], array_values(array_filter($commerce->getOrderAdjustments()->getAllOrderAdjustmentsByOrderId($order->id), static fn($a): bool => $a->type === 'voucher')));
@@ -122,6 +133,7 @@ try {
                 return true;
             }
         }
+
         return false;
     };
     $encode = static fn(mixed $data): string => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -168,15 +180,39 @@ try {
 
             // A masked code only stands for a code this order already has.
             $forged = $recalculated;
+
             foreach ($forged['order']['orderAdjustments'] as &$adjustment) {
                 if ($adjustment['type'] === 'voucher') {
                     $adjustment['id'] = null;
                     $adjustment['sourceSnapshot'] = ['id' => $otherCode->id, 'codeKey' => '••••' . substr($otherCode->codeKey, -4), 'uid' => null];
                 }
             }
+
             unset($adjustment);
             $run($staff, $commerce, 'orders/save', [], ['orderData' => Json::encode($forged)]);
             check('Another code can’t be put on an order by its ID', !in_array($otherCode->codeKey, array_column($stored($order), 2), true));
+
+            // An order whose redeemed voucher is missing gets it back from its redemption, not from its saved adjustments.
+            $redeemed = $newOrder([$otherCode], true);
+            $plugin->getReservations()->redeemOrder($redeemed);
+            $storage->codes[$redeemed->number] = [];
+            craft\helpers\Db::delete('{{%commerce_orderadjustments}}', ['orderId' => $redeemed->id]);
+            [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + Order::find()->id($redeemed->id)->status(null)->one()->toArray()], true);
+            check('Restored voucher: the code is hidden', !$leaks($encode($response->data), $otherCode) && str_contains($encode($response->data), '••••' . substr($otherCode->codeKey, -4)));
+            $run($staff, $commerce, 'orders/save', [], ['orderData' => Json::encode($response->data)]);
+            check('Restored voucher: saving keeps the code', array_column($stored($redeemed), 2) === [$otherCode->codeKey] && array_column($stored($redeemed), 3) === [$otherCode->uid]);
+
+            // The adjustment's name can't fall back to the code once the voucher is deleted or purged.
+            foreach (['deleted' => static fn() => craft\helpers\Db::update('{{%elements}}', ['dateDeleted' => craft\helpers\Db::prepareDateForDb(new DateTime())], ['id' => $voucherId]), 'purged' => static fn() => craft\helpers\Db::update('{{%giftvoucher_codes}}', ['voucherId' => null], ['id' => $otherCode->id])] as $state => $remove) {
+                $remove();
+                craft\helpers\Db::delete('{{%commerce_orderadjustments}}', ['orderId' => $redeemed->id]);
+                [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + Order::find()->id($redeemed->id)->status(null)->one()->toArray()], true);
+                check('Voucher ' . $state . ': the code is hidden', !$leaks($encode($response->data), $otherCode) && str_contains($encode($response->data), '••••' . substr($otherCode->codeKey, -4)));
+                $run($staff, $commerce, 'orders/save', [], ['orderData' => Json::encode($response->data)]);
+                check('Voucher ' . $state . ': saving keeps the code', array_column($stored($redeemed), 2) === [$otherCode->codeKey] && array_column($stored($redeemed), 3) === [$otherCode->uid]);
+            }
+            craft\helpers\Db::update('{{%elements}}', ['dateDeleted' => null], ['id' => $voucherId]);
+            craft\helpers\Db::update('{{%giftvoucher_codes}}', ['voucherId' => $voucherId], ['id' => $otherCode->id]);
         }
     }
 

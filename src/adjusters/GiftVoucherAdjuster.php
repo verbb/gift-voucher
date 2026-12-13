@@ -3,6 +3,7 @@ namespace verbb\giftvoucher\adjusters;
 
 use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\elements\Code;
+use verbb\giftvoucher\elements\Voucher;
 use verbb\giftvoucher\events\VoucherAdjustmentsEvent;
 
 use Craft;
@@ -52,6 +53,13 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
         $giftVoucherCodes = GiftVoucher::$plugin->getCodeStorage()->getCodeKeys($order);
 
         if (!$giftVoucherCodes || count($giftVoucherCodes) == 0) {
+            // Code storage is cleared once an order completes, so rebuild a completed order's vouchers from the value
+            // it holds or has already redeemed. Otherwise recalculating it in the control panel drops value the codes
+            // have already given up.
+            if ($order->isCompleted) {
+                return $this->_getCompletedOrderAdjustments($order);
+            }
+
             return [];
         }
 
@@ -155,6 +163,39 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
         $this->_orderTotal += $adjustment->amount;
 
         return $adjustment;
+    }
+
+    private function _getCompletedOrderAdjustments(Order $order): array
+    {
+        $adjustments = [];
+
+        foreach (GiftVoucher::$plugin->getReservations()->getOrderCodes($order) as $orderCode) {
+            $voucherCode = $orderCode['code'];
+
+            // The voucher may have been deleted since, or belong to another site.
+            $voucher = $voucherCode->voucherId
+                ? Voucher::find()->id($voucherCode->voucherId)->site('*')->unique()->preferSites([$order->orderSiteId])->status(null)->trashed(null)->one()
+                : null;
+
+            // Expiry, voucher and balance checks don't apply, as this value already left the code at checkout.
+            $adjustment = new OrderAdjustment();
+            $adjustment->type = self::ADJUSTMENT_TYPE;
+            $adjustment->name = $voucher->title ?? Craft::t('gift-voucher', 'Gift Voucher');
+            $adjustment->orderId = $order->id;
+            $adjustment->sourceSnapshot = $voucherCode->attributes;
+            $adjustment->description = Craft::t('gift-voucher', 'Gift Voucher discount using code {code}', [
+                'code' => $voucherCode->codeKey,
+            ]);
+
+            // Keep the same limit as checkout, so a reduced order isn't taken below zero.
+            $adjustment->amount = min($orderCode['amount'], max($this->_orderTotal, 0)) * -1;
+
+            $this->_orderTotal += $adjustment->amount;
+
+            $adjustments[] = $adjustment;
+        }
+
+        return $adjustments;
     }
 
     private function _getItemTotalWithoutShipping(Order $order): float

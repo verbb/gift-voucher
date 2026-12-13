@@ -10,6 +10,8 @@ use verbb\giftvoucher\records\Reservation;
 use Craft;
 use craft\base\Component;
 use craft\db\Query;
+use craft\db\Table;
+use craft\helpers\ArrayHelper;
 use craft\helpers\Db;
 
 use yii\base\Event;
@@ -57,6 +59,47 @@ class Reservations extends Component
             ->where(['id' => $reservationId])
             ->andWhere(['status' => $this->_activeStatuses()])
             ->one();
+    }
+
+    /**
+     * The codes an order has redeemed or still holds value on, with the amount for each. Released holds gave their
+     * value back, so they aren't included.
+     *
+     * @return array<int, array{code: Code, amount: float}>
+     */
+    public function getOrderCodes(Order $order): array
+    {
+        if (!$order->number) {
+            return [];
+        }
+
+        // Code element queries only return codes whose voucher still exists, but the value was redeemed either way.
+        $rows = (new Query())
+            ->select([
+                'codes.id',
+                'elements.uid',
+                'codes.voucherId',
+                'codes.codeKey',
+                'codes.lineItemId',
+                'codes.orderId',
+                'codes.originalAmount',
+                'codes.currentAmount',
+                'codes.expiryDate',
+                'reservedAmount' => 'reservations.amount',
+            ])
+            ->from(['reservations' => '{{%giftvoucher_reservations}}'])
+            ->innerJoin(['codes' => '{{%giftvoucher_codes}}'], '[[codes.id]] = [[reservations.codeId]]')
+            ->innerJoin(['elements' => Table::ELEMENTS], '[[elements.id]] = [[codes.id]]')
+            ->where(['reservations.orderNumber' => $order->number])
+            ->andWhere(['not', ['reservations.status' => self::STATUS_RELEASED]])
+            ->orderBy(['reservations.id' => SORT_ASC])
+            ->all();
+
+        return array_map(static function(array $row): array {
+            $amount = (float)ArrayHelper::remove($row, 'reservedAmount');
+
+            return ['code' => new Code($row), 'amount' => $amount];
+        }, $rows);
     }
 
     public function getAvailableAmount(Code $code, ?Order $order = null): float
