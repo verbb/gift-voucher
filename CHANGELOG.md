@@ -31,6 +31,7 @@
 - Fixed voucher code amounts in the control panel saving the wrong value when left blank, entered with a thousands separator, or entered in a comma-decimal locale. Amounts are now read in the user's number format and must be 0 or more.
 - Fixed completed orders containing vouchers failing to save after a required field was added to the voucher code field layout.
 - Fixed an error when adding a site, or applying project config, with a voucher type last saved before Gift Voucher 4.0.11.
+- Fixed Settings › Emails only listing the primary store's emails, removing other stores' settings when saved, and linking to a page that doesn't exist.
 
 ## 4.1.2 - 2026-12-05
 
