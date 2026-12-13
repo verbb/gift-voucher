@@ -60,19 +60,27 @@ Craft.GiftVoucher.VoucherIndex = Craft.BaseElementIndex.extend({
         // Update the New Voucher button
         // ---------------------------------------------------------------------
 
-        if (this.editableVoucherTypes.length) {
-            // Remove the old button, if there is one
-            if (this.$newVoucherBtnVoucherType) {
-                this.$newVoucherBtnVoucherType.remove();
-            }
+        // Remove the old button, if there is one
+        if (this.$newVoucherBtnVoucherType) {
+            this.$newVoucherBtnVoucherType.remove();
+            this.$newVoucherBtnVoucherType = null;
+        }
 
+        // Vouchers can only be created in the sites their voucher type is enabled for, so only offer those types.
+        // The codes pages share `Craft.GiftVoucher.editableVoucherTypes` without site IDs, so those keep every type.
+        var siteId = parseInt(this.siteId, 10);
+        var siteVoucherTypes = this.editableVoucherTypes.filter(function(voucherType) {
+            return !siteId || !voucherType.sites || voucherType.sites.indexOf(siteId) !== -1;
+        });
+
+        if (siteVoucherTypes.length) {
             // Determine if they are viewing a voucherType that they have permission to create vouchers in
             var selectedVoucherType;
 
             if (selectedSourceHandle) {
-                for (i = 0; i < this.editableVoucherTypes.length; i++) {
-                    if (this.editableVoucherTypes[i].handle === selectedSourceHandle) {
-                        selectedVoucherType = this.editableVoucherTypes[i];
+                for (i = 0; i < siteVoucherTypes.length; i++) {
+                    if (siteVoucherTypes[i].handle === selectedSourceHandle) {
+                        selectedVoucherType = siteVoucherTypes[i];
                         break;
                     }
                 }
@@ -94,7 +102,7 @@ Craft.GiftVoucher.VoucherIndex = Craft.BaseElementIndex.extend({
                     });
                 }
 
-                if (this.editableVoucherTypes.length > 1) {
+                if (siteVoucherTypes.length > 1) {
                     $menuBtn = $('<div class="btn submit menubtn"></div>').appendTo(this.$newVoucherBtnVoucherType);
                 }
             } else {
@@ -104,8 +112,8 @@ Craft.GiftVoucher.VoucherIndex = Craft.BaseElementIndex.extend({
             if ($menuBtn) {
                 var menuHtml = '<div class="menu"><ul>';
 
-                for (var i = 0; i < this.editableVoucherTypes.length; i++) {
-                    var voucherType = this.editableVoucherTypes[i];
+                for (var i = 0; i < siteVoucherTypes.length; i++) {
+                    var voucherType = siteVoucherTypes[i];
 
                     if (this.settings.context === 'index' || voucherType !== selectedVoucherType) {
                         href = this._getVoucherTypeTriggerHref(voucherType);

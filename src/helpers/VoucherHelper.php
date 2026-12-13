@@ -53,6 +53,13 @@ class VoucherHelper
             throw new ForbiddenHttpException('User not permitted to edit content in this site.');
         }
 
+        // Saving a new voucher to a site its type isn't enabled for would throw an `UnsupportedSiteException`
+        $voucherType = $voucher->id ? null : $voucher->getType();
+
+        if ($voucherType && !isset($voucherType->getSiteSettings()[$voucher->siteId])) {
+            throw new BadRequestHttpException('The voucher type isn’t enabled for this site.');
+        }
+
         return $voucher;
     }
 

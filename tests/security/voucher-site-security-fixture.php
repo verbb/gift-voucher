@@ -30,8 +30,14 @@ namespace yii\web {
 namespace verbb\giftvoucher\elements {
     class Voucher
     {
+        public ?int $id = null;
         public ?int $siteId = 1;
         public mixed $typeId = null;
+
+        public function getType(): ?object
+        {
+            return \FixtureVoucherTypes::$types[$this->typeId] ?? null;
+        }
     }
 }
 
@@ -86,6 +92,23 @@ namespace {
         }
     }
 
+    class FixtureVoucherType
+    {
+        public function __construct(private array $siteIds)
+        {
+        }
+
+        public function getSiteSettings(): array
+        {
+            return array_fill_keys($this->siteIds, true);
+        }
+    }
+
+    class FixtureVoucherTypes
+    {
+        public static array $types = [];
+    }
+
     class FixtureVouchers
     {
         public function __construct(private array $voucherSites)
@@ -99,6 +122,7 @@ namespace {
             }
 
             $voucher = new Voucher();
+            $voucher->id = (int)$voucherId;
             $voucher->siteId = $siteId ?? $this->voucherSites[$voucherId];
 
             return $voucher;
@@ -176,4 +200,20 @@ namespace {
         'typeId' => 5,
     ]));
     check('Single-site-style creates without siteId retain the default site', $voucher->siteId === 1);
+
+    FixtureVoucherTypes::$types[7] = new FixtureVoucherType([1]);
+
+    $voucher = VoucherHelper::voucherFromPost(new Request([
+        'typeId' => 7,
+        'siteId' => '1',
+    ]));
+    check('New vouchers can be created in their voucher type’s sites', $voucher->siteId === 1);
+
+    check(
+        'New vouchers are rejected in sites their voucher type is not enabled for',
+        throws(BadRequestHttpException::class, fn() => VoucherHelper::voucherFromPost(new Request([
+            'typeId' => 7,
+            'siteId' => '2',
+        ]))),
+    );
 }

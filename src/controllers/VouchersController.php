@@ -347,8 +347,10 @@ class VouchersController extends Controller
         // ---------------------------------------------------------------------
 
         if (Craft::$app->getIsMultiSite()) {
-            // Only use the sites that the user has access to
-            $variables['siteIds'] = Craft::$app->getSites()->getEditableSiteIds();
+            // Only use the sites that the voucher type is enabled for and the user has access to. Keep the editable
+            // sites' order, so the first site matches the one the edit page's site menu selects by default.
+            $voucherTypeSiteIds = array_keys($variables['voucherType']->getSiteSettings());
+            $variables['siteIds'] = array_values(array_intersect(Craft::$app->getSites()->getEditableSiteIds(), $voucherTypeSiteIds));
         } else {
             $variables['siteIds'] = [Craft::$app->getSites()->getPrimarySite()->id];
         }
@@ -370,8 +372,14 @@ class VouchersController extends Controller
             /** @var Site $site */
             $site = $variables['site'];
 
-            if (!in_array($site->id, $variables['siteIds'], false)) {
+            if (!in_array($site->id, Craft::$app->getSites()->getEditableSiteIds(), false)) {
                 throw new ForbiddenHttpException('User not permitted to edit content in this site');
+            }
+
+            // The index's site menu is shared by every voucher type, so a link can name a site this type isn't
+            // enabled for. Vouchers only exist in their type's sites, so go with the first one, as entries do.
+            if (!in_array($site->id, $variables['siteIds'], false)) {
+                $site = $variables['site'] = Craft::$app->getSites()->getSiteById($variables['siteIds'][0]);
             }
         }
 
