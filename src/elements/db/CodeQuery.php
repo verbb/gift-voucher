@@ -71,7 +71,8 @@ class CodeQuery extends ElementQuery
     public function voucher($value): static
     {
         if ($value instanceof Voucher) {
-            $this->voucherId = $value->id;
+            // An unsaved voucher can't own any codes, so match none rather than dropping the filter
+            $this->voucherId = $value->id ?? [];
         } elseif ($value !== null) {
             $this->voucherId = (new Query())
                 ->select(['id'])
@@ -174,8 +175,8 @@ class CodeQuery extends ElementQuery
 
     protected function beforePrepare(): bool
     {
-        // See if 'type' were set to invalid handles
-        if ($this->typeId === []) {
+        // See if 'type' or 'voucher' were set to invalid handles, SKUs or an unsaved voucher
+        if ($this->typeId === [] || $this->voucherId === []) {
             return false;
         }
 

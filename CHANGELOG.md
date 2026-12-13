@@ -23,6 +23,7 @@
 - Fixed recalculating a completed order in the control panel removing the voucher that was redeemed on it.
 - Fixed `craft.giftVoucher.isVoucher()` and `craft.giftVoucher.getPdfUrl()` throwing an error for orders containing a Commerce custom line item.
 - Fixed the Klaviyo Connect integration throwing an error for orders containing a Commerce custom line item.
+- Fixed code queries filtered by `voucher` returning every code when no voucher matched the SKU, or when the voucher wasn't saved yet.
 
 ## 4.1.2 - 2026-12-05
 
