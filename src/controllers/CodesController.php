@@ -9,6 +9,7 @@ use verbb\giftvoucher\events\BulkGenerateCodesEvent;
 use Craft;
 use craft\base\Element;
 use craft\helpers\DateTimeHelper;
+use craft\helpers\Localization;
 use craft\helpers\UrlHelper;
 use craft\web\Controller;
 
@@ -119,27 +120,34 @@ class CodesController extends Controller
 
         $code->id = (int)$this->request->getBodyParam('codeId');
         $code->enabled = (bool)$this->request->getBodyParam('enabled');
-        $code->originalAmount = (float)$this->request->getBodyParam('originalAmount');
-        $code->currentAmount = (float)$this->request->getBodyParam('currentAmount');
         $code->expiryDate = (($date = $this->request->getParam('expiryDate')) !== false ? (DateTimeHelper::toDateTime($date) ?: null) : $code->expiryDate);
+
+        $originalAmount = $this->_normalizeAmount($this->request->getBodyParam('originalAmount'));
+        $currentAmount = $this->_normalizeAmount($this->request->getBodyParam('currentAmount'));
+        $code->originalAmount = $originalAmount === false ? null : $originalAmount;
+        $code->currentAmount = $currentAmount === false ? null : $currentAmount;
 
         if (!$code->originalAmount) {
             $code->originalAmount = $code->currentAmount;
         }
 
-        // Sanity checks
-        if ($code->currentAmount === '') {
-            $code->addError('currentAmount', Craft::t('gift-voucher', 'Amount is required.'));
+        // populate fields
+        $fieldsLocation = $this->request->getParam('fieldsLocation', 'fields');
+        $code->setFieldValuesFromRequest($fieldsLocation);
 
+        // The element's amount rules don't run in the live scenario used below, because the cart validates codes in that scenario before they have amounts
+        foreach (['originalAmount' => $originalAmount, 'currentAmount' => $currentAmount] as $attribute => $amount) {
+            if ($error = $this->_getAmountError($amount === false ? false : $code->$attribute)) {
+                $code->addError($attribute, $error);
+            }
+        }
+
+        if ($code->hasErrors()) {
             Craft::$app->getSession()->setError(Craft::t('gift-voucher', 'Couldn’t save code.'));
             Craft::$app->getUrlManager()->setRouteParams(['code' => $code]);
 
             return null;
         }
-
-        // populate fields
-        $fieldsLocation = $this->request->getParam('fieldsLocation', 'fields');
-        $code->setFieldValuesFromRequest($fieldsLocation);
 
         // validate fields
         $code->setScenario(Element::SCENARIO_LIVE);
@@ -174,6 +182,7 @@ class CodesController extends Controller
             }
 
             Craft::$app->getSession()->setNotice(Craft::t('gift-voucher', 'Code deleted.'));
+
             return $this->redirectToPostedUrl($code);
         }
 
@@ -239,7 +248,7 @@ class CodesController extends Controller
         $voucherId = null;
         $errors = [];
         $amount = $this->request->getBodyParam('amount');
-        $voucherAmount = (float)$this->request->getBodyParam('voucherAmount');
+        $voucherAmount = $this->_normalizeAmount($this->request->getBodyParam('voucherAmount'));
         $voucher = null;
 
         if (is_string($amount)) {
@@ -275,7 +284,9 @@ class CodesController extends Controller
             ]);
         }
 
-        if (!($voucherAmount > 0)) {
+        if ($voucherAmount === false) {
+            $errors['voucherAmount'][] = Craft::t('gift-voucher', 'Enter a valid amount.');
+        } elseif (!($voucherAmount > 0)) {
             $errors['voucherAmount'][] = Craft::t('gift-voucher', 'Choose the amount the voucher code is worth.');
         }
 
@@ -326,5 +337,55 @@ class CodesController extends Controller
         return $this->redirect(UrlHelper::url('gift-voucher/codes/bulk-generate-success', [
             'savedCodes' => implode('_', array_map(fn($code): int => $code->id, $savedCodes)),
         ]));
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Amounts are entered in the user's formatting locale, the same way voucher prices are.
+     * Returns null for a blank amount and false for input that isn't a number.
+     */
+    private function _normalizeAmount(mixed $value): float|false|null
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_string($value)) {
+            return false;
+        }
+
+        $value = trim($value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        $value = Localization::normalizeNumber($value);
+
+        if (!is_numeric($value) || !is_finite((float)$value)) {
+            return false;
+        }
+
+        return (float)$value;
+    }
+
+    private function _getAmountError(float|false|null $amount): ?string
+    {
+        if ($amount === false) {
+            return Craft::t('gift-voucher', 'Enter a valid amount.');
+        }
+
+        if ($amount === null) {
+            return Craft::t('gift-voucher', 'Amount is required.');
+        }
+
+        if ($amount < 0) {
+            return Craft::t('gift-voucher', 'Enter an amount of 0 or more.');
+        }
+
+        return null;
     }
 }

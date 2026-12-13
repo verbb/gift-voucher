@@ -517,6 +517,10 @@ class Code extends Element
         $rules[] = [['voucherId'], 'required'];
         $rules[] = [['expiryDate'], DateTimeValidator::class];
 
+        // Only the default scenario, which element saves from code use. Codes::handleValidateLineItem() validates a code in the live scenario before it has amounts, CodesController checks the control panel's amounts itself, and resaves use the essentials scenario so older codes can still be resaved.
+        $rules[] = [['originalAmount', 'currentAmount'], 'required', 'message' => Craft::t('gift-voucher', 'Amount is required.'), 'on' => [self::SCENARIO_DEFAULT]];
+        $rules[] = [['originalAmount', 'currentAmount'], 'number', 'min' => 0, 'tooSmall' => Craft::t('gift-voucher', 'Enter an amount of 0 or more.'), 'on' => [self::SCENARIO_DEFAULT]];
+
         return $rules;
     }
 

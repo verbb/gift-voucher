@@ -39,11 +39,12 @@
         instructions: 'The original value of the voucher code.' | t('gift-voucher'),
         id: 'originalAmount',
         name: 'originalAmount',
-        value: code.originalAmount,
+        value: code.originalAmount | number,
         disabled: true,
+        errors: code.getErrors('originalAmount'),
     }) }}
 
-    <input type="hidden" name="originalAmount" value="{{ code.originalAmount }}">
+    <input type="hidden" name="originalAmount" value="{{ code.originalAmount | number }}">
 {% endif %}
 
 {{ forms.textField({
@@ -51,7 +52,7 @@
     instructions: amountInstruction | t('gift-voucher'),
     id: 'currentAmount',
     name: 'currentAmount',
-    value: code.currentAmount,
+    value: code.currentAmount | number,
     required: true,
     errors: code.getErrors('currentAmount')
 }) }}

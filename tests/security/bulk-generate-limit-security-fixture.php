@@ -37,6 +37,14 @@ namespace craft\helpers {
         }
     }
 
+    class Localization
+    {
+        public static function normalizeNumber(mixed $number): mixed
+        {
+            return is_string($number) ? str_replace(',', '', $number) : $number;
+        }
+    }
+
     class UrlHelper
     {
         public static function url(string $path, array $params = []): string

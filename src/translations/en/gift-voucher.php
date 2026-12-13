@@ -57,6 +57,8 @@ return [
   'Emails' => 'Emails',
   'Enabled' => 'Enabled',
   'Enabled for site' => 'Enabled for site',
+  'Enter a valid amount.' => 'Enter a valid amount.',
+  'Enter an amount of 0 or more.' => 'Enter an amount of 0 or more.',
   'Enter price' => 'Enter price',
   'Enter SKU' => 'Enter SKU',
   'Enter slug' => 'Enter slug',
