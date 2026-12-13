@@ -110,7 +110,7 @@ You can also automate this to show _all_ the custom fields assigned to the Code 
 
     {% set codeFieldLayout = craft.app.fields.getLayoutByType('verbb\\giftvoucher\\elements\\Code') %}
 
-    {% for field in codeFieldLayout.getFields() %}
+    {% for field in codeFieldLayout.getCustomFields() %}
         <label>{{ field.name }}</label>
         <input type="text" name="options[{{ field.handle }}]" value="">
     {% endfor %}
