@@ -2,6 +2,7 @@
 namespace verbb\giftvoucher;
 
 use verbb\giftvoucher\adjusters\GiftVoucherAdjuster;
+use verbb\giftvoucher\adjusters\GiftVoucherLimitAdjuster;
 use verbb\giftvoucher\web\assets\cp\GiftVoucherAsset;
 use verbb\giftvoucher\base\PluginTrait;
 use verbb\giftvoucher\elements\Code;
@@ -384,6 +385,10 @@ class GiftVoucher extends Plugin
                 } else {
                     $types[] = GiftVoucherAdjuster::class;
                 }
+
+                // Tax can still lower the total after vouchers are applied (removing included tax outside the tax zone,
+                // or for a valid VAT ID), so trim the voucher adjustments once every other adjuster has run.
+                $types[] = GiftVoucherLimitAdjuster::class;
 
                 $event->types = $types;
             } elseif ($settings->registerAdjuster === 'afterTax') {

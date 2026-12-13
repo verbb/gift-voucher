@@ -1,0 +1,52 @@
+<?php
+namespace verbb\giftvoucher\adjusters;
+
+use craft\base\Component;
+
+use craft\commerce\base\AdjusterInterface;
+use craft\commerce\elements\Order;
+use craft\commerce\helpers\Currency;
+
+/**
+ * Runs after every other adjuster and trims voucher adjustments that would leave the order total below zero.
+ *
+ * The voucher adjuster sizes each voucher against the order total at the point it runs. With the default `beforeTax`
+ * placement, Commerce's tax adjuster runs afterwards and can still lower the total, for example by removing included
+ * tax for an address outside the tax zone, or for a valid VAT ID. Without this, the voucher would cover (and the code
+ * would be debited for) tax the customer no longer pays.
+ */
+class GiftVoucherLimitAdjuster extends Component implements AdjusterInterface
+{
+    // Public Methods
+    // =========================================================================
+
+    public function adjust(Order $order): array
+    {
+        // Use the raw total, as the store's minimum total price strategy would hide a negative total.
+        $excess = Currency::round($order->getTotal() * -1, $order->currency);
+
+        if ($excess <= 0) {
+            return [];
+        }
+
+        // Later codes only cover what earlier ones left, so give value back from the last voucher adjustment first.
+        // The adjustments are changed in place, as an adjuster can only add new adjustments, and the reservation
+        // ledger needs each code's adjustment to hold the amount actually redeemed.
+        $voucherAdjustments = array_filter($order->getAdjustments(), function($adjustment) {
+            return $adjustment->type === GiftVoucherAdjuster::ADJUSTMENT_TYPE && !$adjustment->included && $adjustment->amount < 0;
+        });
+
+        foreach (array_reverse($voucherAdjustments) as $adjustment) {
+            $reduction = min($excess, $adjustment->amount * -1);
+
+            $adjustment->amount = Currency::round($adjustment->amount + $reduction, $order->currency);
+            $excess = Currency::round($excess - $reduction, $order->currency);
+
+            if ($excess <= 0) {
+                break;
+            }
+        }
+
+        return [];
+    }
+}
