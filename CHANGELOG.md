@@ -38,6 +38,7 @@
 - Fixed the Voucher Codes index running extra order queries for every row in the Order column.
 - Fixed the “Manage gift vouchers” order action not appearing in the control panel when Craft is configured without a `cpTrigger`.
 - Fixed the `afterSaveVoucherType` event's `isNew` property always being `false`.
+- Fixed voucher codes with a leading or trailing space, such as when pasted from a voucher email, being rejected as not valid.
 
 ## 4.1.2 - 2026-12-05
 

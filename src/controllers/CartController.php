@@ -2,6 +2,7 @@
 namespace verbb\giftvoucher\controllers;
 
 use verbb\giftvoucher\GiftVoucher;
+use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\filters\CodeRateLimiter;
 
 use Craft;
@@ -60,6 +61,16 @@ class CartController extends BaseFrontEndController
         // Check to see if this is a Gift Voucher code
         GiftVoucher::$plugin->getCodes()->matchCode($voucherCode, $error, $this->_cart);
 
+        // Codes are often pasted with surrounding whitespace. Ignore it, unless a code key has that exact value.
+        $trimmedCode = trim($voucherCode);
+
+        if ($error && $trimmedCode !== $voucherCode && !Code::find()->codeKey($voucherCode)->status(null)->exists()) {
+            $voucherCode = $trimmedCode;
+            $error = '';
+
+            GiftVoucher::$plugin->getCodes()->matchCode($voucherCode, $error, $this->_cart);
+        }
+
         if ($error) {
             // Check to see if it's a Coupon code
             $isCouponCode = Commerce::getInstance()->getDiscounts()->getDiscountByCode($voucherCode);
@@ -104,7 +115,14 @@ class CartController extends BaseFrontEndController
             return $this->_returnCart();
         }
 
-        GiftVoucher::$plugin->getCodeStorage()->remove($voucherCode, $this->_cart);
+        $removed = GiftVoucher::$plugin->getCodeStorage()->remove($voucherCode, $this->_cart);
+
+        // Match how the code was added, ignoring surrounding whitespace unless that exact value was removed.
+        $trimmedCode = trim($voucherCode);
+
+        if (!$removed && $trimmedCode !== $voucherCode) {
+            GiftVoucher::$plugin->getCodeStorage()->remove($trimmedCode, $this->_cart);
+        }
 
         return $this->_returnCart();
     }
