@@ -114,7 +114,9 @@
     </table>
 {% endif %}
 
-{% if code.getRedemptions() %}
+{% set redemptions = code.getRedemptions() %}
+
+{% if redemptions %}
     <hr>
 
     <h2>{{ 'Redemptions' | t('gift-voucher') }}</h2>
@@ -129,11 +131,12 @@
             </tr>
         </thead>
         <tbody>
-            {% for redemption in code.getRedemptions() %}
+            {% for redemption in redemptions %}
+                {% set order = redemption.getOrder() %}
                 <tr>
                     <td>
-                        {% if redemption.getOrder() %}
-                            {{ redemption.getOrder().getLink() | raw }}
+                        {% if order %}
+                            {{ order.getLink() | raw }}
                         {% else %}
                             {{ 'No order' | t('gift-voucher') }}
                         {% endif %}
@@ -144,8 +147,8 @@
                     </td>
 
                     <td class="nowrap" width="10%">
-                        {% if redemption.getOrder() %}
-                            {{ redemption.amount | commerceCurrency(redemption.getOrder().currency, convert=true)
+                        {% if order %}
+                            {{ redemption.amount | commerceCurrency(order.currency, convert=true)
                         }}
                         {% else %}
                             {{ redemption.amount | commerceCurrency(craft.commerce.paymentCurrencies.getPrimaryPaymentCurrencyIso(), convert=true) }}

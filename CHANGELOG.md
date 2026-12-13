@@ -4,6 +4,7 @@
 
 ### Changed
 - Commerce's order page, **Expanded** order exports and **Manage gift vouchers** now show only the last four characters of a voucher code to staff without the **Manage codes** permission. Codes shorter than eight characters are hidden completely. Customers, site templates, emails and PDFs still get the full code.
+- Improved the performance of the voucher code edit screen for codes with many redemptions.
 
 ### Fixed
 - Fixed a moderate-severity information disclosure vulnerability.
