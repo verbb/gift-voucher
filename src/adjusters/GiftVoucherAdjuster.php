@@ -75,8 +75,9 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
                     // Get all the coupon codes for the discount
                     $codes = ArrayHelper::getColumn($discount->getCoupons(), 'code');
 
-                    // Is this discount applied on the order?
-                    if ($order->couponCode && in_array($order->couponCode, $codes)) {
+                    // Is this discount applied on the order? Commerce matches coupon codes case-insensitively and
+                    // stores the code as the customer typed it, so compare the same way.
+                    if ($order->couponCode && ArrayHelper::contains($codes, fn($code) => strcasecmp($code, $order->couponCode) === 0)) {
                         return [];
                     }
                 }
