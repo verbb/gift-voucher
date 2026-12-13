@@ -123,7 +123,17 @@ Craft.GiftVoucher.GiftVouchersModal = Garnish.Modal.extend({
         // Save everything through the normal update-cart action, just like we were doing it on the front-end
         Craft.sendActionRequest('POST', 'gift-voucher/order-vouchers/add-code', { data })
             .then((response) => {
-                location.reload();
+                if (response.data.success) {
+                    location.reload();
+
+                    return;
+                }
+
+                // A rejected code still returns HTTP 200, so show its reason and keep the modal open to try again.
+                const errors = response.data.errors || {};
+                const message = (errors.voucherCode && errors.voucherCode[0]) || response.data.error;
+
+                Craft.cp.displayError(message);
             })
             .catch(({response}) => {
                 if (response && response.data && response.data.message) {

@@ -32,6 +32,7 @@
 - Fixed completed orders containing vouchers failing to save after a required field was added to the voucher code field layout.
 - Fixed an error when adding a site, or applying project config, with a voucher type last saved before Gift Voucher 4.0.11.
 - Fixed Settings › Emails only listing the primary store's emails, removing other stores' settings when saved, and linking to a page that doesn't exist.
+- Fixed the “Manage gift vouchers” modal when editing an order in the control panel not showing an error for an invalid, expired or used-up voucher code.
 
 ## 4.1.2 - 2026-12-05
 
