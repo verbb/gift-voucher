@@ -35,6 +35,7 @@
 - Fixed the “Manage gift vouchers” modal when editing an order in the control panel not showing an error for an invalid, expired or used-up voucher code.
 - Fixed the Vouchers index and voucher edit page offering voucher types on sites they aren't enabled for, which caused an error when saving a new voucher or switching site. ([#153](https://github.com/verbb/gift-voucher/issues/153))
 - Fixed the Duplicate action being available on the Voucher Codes index, where it always failed.
+- Fixed the Voucher Codes index running extra order queries for every row in the Order column.
 
 ## 4.1.2 - 2026-12-05
 

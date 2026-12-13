@@ -204,6 +204,13 @@ class Code extends Element
             return;
         }
 
+        if ($attribute === 'orderLink') {
+            // Load every row's order in one query, rather than one per row. Match `getOrder()`, which ignores status.
+            $elementQuery->andWith(['order', ['status' => null]]);
+
+            return;
+        }
+
         parent::prepElementQueryForTableAttribute($elementQuery, $attribute);
     }
 
