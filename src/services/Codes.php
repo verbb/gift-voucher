@@ -422,6 +422,12 @@ class Codes extends Component
 
     public function saveFieldLayout(): void
     {
+        // Only the settings section that renders the layout designer posts a layout. Other sections, such as Emails, must
+        // keep the stored layout instead of saving an empty one, which would delete the layout and its field values.
+        if (Craft::$app->getRequest()->getBodyParam('settings.fieldLayout') === null) {
+            return;
+        }
+
         $projectConfig = Craft::$app->getProjectConfig();
         $fieldLayoutUid = StringHelper::UUID();
 

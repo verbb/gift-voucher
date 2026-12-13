@@ -13,6 +13,7 @@
 - Fixed customers paying the wrong amount for a custom amount voucher that also has its own price, when a Commerce sale applied.
 - Fixed voucher codes not being generated or redeemed when a completed order contained a custom line item. ([#136](https://github.com/verbb/gift-voucher/issues/136))
 - Fixed voucher codes not being generated when the “Voucher Code Characters” setting contained accented or other non-ASCII characters, or was blank.
+- Fixed saving the Emails settings deleting the voucher code field layout, which made every code's custom field values unavailable.
 
 ## 4.1.2 - 2026-12-05
 
