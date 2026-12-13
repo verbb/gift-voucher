@@ -51,7 +51,8 @@ class Settings extends Model
     {
         $rules = parent::defineRules();
         $rules[] = [['expiry', 'codeKeyLength'], 'required'];
-        $rules[] = [['expiry', 'codeKeyLength'], 'integer'];
+        $rules[] = [['expiry'], 'integer'];
+        $rules[] = [['codeKeyLength'], 'integer', 'min' => 1];
         $rules[] = [['maxVoucherCodesPerOrder'], 'required'];
         $rules[] = [['maxVoucherCodesPerOrder'], 'integer', 'min' => 1];
         $rules[] = [['codeKeyCharacters'], 'required'];

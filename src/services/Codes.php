@@ -350,6 +350,12 @@ class Codes extends Component
         $codeAlphabet = GiftVoucher::$plugin->getSettings()->codeKeyCharacters;
         $keyLength = GiftVoucher::$plugin->getSettings()->codeKeyLength;
 
+        // A length below 1 (saved before the setting was validated, or set in the config file) would generate an
+        // empty key, which is never unique after the first code. Use the default length instead.
+        if ($keyLength < 1) {
+            $keyLength = (new Settings())->codeKeyLength;
+        }
+
         // Pick whole characters, so multibyte characters such as Å never produce invalid UTF-8 keys.
         $characters = mb_str_split($codeAlphabet);
 
