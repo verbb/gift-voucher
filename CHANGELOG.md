@@ -24,6 +24,7 @@
 - Fixed `craft.giftVoucher.isVoucher()` and `craft.giftVoucher.getPdfUrl()` throwing an error for orders containing a Commerce custom line item.
 - Fixed the Klaviyo Connect integration throwing an error for orders containing a Commerce custom line item.
 - Fixed code queries filtered by `voucher` returning every code when no voucher matched the SKU, or when the voucher wasn't saved yet.
+- Fixed an error on the Vouchers index when showing the Price column.
 
 ## 4.1.2 - 2026-12-05
 

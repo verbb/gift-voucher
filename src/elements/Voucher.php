@@ -694,7 +694,7 @@ class Voucher extends Purchasable
 
                     return ($shippingCategory ? Html::encode(Craft::t('site', $shippingCategory->name)) : '');
                 }
-            case 'defaultPrice':
+            case 'price':
                 {
                     $code = Commerce::getInstance()->getPaymentCurrencies()->getPrimaryPaymentCurrencyIso();
 
