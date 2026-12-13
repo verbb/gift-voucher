@@ -641,6 +641,9 @@ class Voucher extends Purchasable
             // A zero or negative amount would lower the price of everything else in the cart
             if (isset($options['amount']) && is_numeric($options['amount']) && $options['amount'] > 0) {
                 $lineItem->price = $options['amount'];
+
+                // A promotional price is worked out from the voucher's own price, so it doesn't apply to another amount
+                $lineItem->setPromotionalPrice(null);
             }
         }
     }
