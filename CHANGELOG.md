@@ -36,6 +36,7 @@
 - Fixed the Vouchers index and voucher edit page offering voucher types on sites they aren't enabled for, which caused an error when saving a new voucher or switching site. ([#153](https://github.com/verbb/gift-voucher/issues/153))
 - Fixed the Duplicate action being available on the Voucher Codes index, where it always failed.
 - Fixed the Voucher Codes index running extra order queries for every row in the Order column.
+- Fixed the “Manage gift vouchers” order action not appearing in the control panel when Craft is configured without a `cpTrigger`.
 
 ## 4.1.2 - 2026-12-05
 

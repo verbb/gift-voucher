@@ -242,8 +242,9 @@ class GiftVoucher extends Plugin
         Event::on(View::class, View::EVENT_END_BODY, function($event) {
             $request = Craft::$app->getRequest();
 
-            // Check if on the order overview screen, or editing an order
-            if ($request->isCpRequest && str_contains($request->fullPath, '/commerce/orders')) {
+            // Check if on the order overview screen, or editing an order. Segments exclude the `cpTrigger`
+            // and any control panel base path, so this matches however the control panel URL is set up.
+            if ($request->isCpRequest && $request->getSegment(1) === 'commerce' && $request->getSegment(2) === 'orders') {
                 $event->sender->registerAssetBundle(GiftVoucherAsset::class);
 
                 $routeParams = Craft::$app->getUrlManager()->getRouteParams();
