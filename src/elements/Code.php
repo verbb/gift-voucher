@@ -267,11 +267,8 @@ class Code extends Element
 
     public function canDuplicate(User $user): bool
     {
-        if (parent::canDuplicate($user)) {
-            return true;
-        }
-
-        return $user->can('giftVoucher-manageCodes');
+        // A copy would keep the original's code key and order, so codes are created from the code edit page instead
+        return false;
     }
 
     public function canDelete(User $user): bool
