@@ -10,6 +10,8 @@ namespace {
 
     class Craft
     {
+        public static object $app;
+
         public static function t(string $category, string $message, array $params = []): string
         {
             foreach ($params as $key => $value) {
@@ -71,6 +73,7 @@ namespace craft\commerce\models {
 namespace craft\commerce\elements {
     class Order extends \yii\base\Model
     {
+        public ?int $id = 1;
         public bool $isCompleted = false;
         public array $lineItems = [];
         public static array $orders = [];
@@ -297,8 +300,25 @@ namespace {
     $dispatch();
     check('An allowed session checkout can complete', true);
 
+    Craft::$app = new class {
+        public array $released = [];
+
+        public function getMutex(): object
+        {
+            return $this;
+        }
+
+        public function release(string $name): bool
+        {
+            $this->released[] = $name;
+
+            return true;
+        }
+    };
+
     // Completion itself stays untouched, including callbacks for payments begun before the limit changed.
     Codes::handleCompletedOrder(new Event(['sender' => $historic]));
     check('An already-started oversized order receives every purchased code', $codes->issued === 601);
     check('Completion still settles applied value and clears storage once', $plugin->settled === 1 && $plugin->cleared === 1);
+    check('Completion unlocks the order for its emails once', count(Craft::$app->released) === 1);
 }

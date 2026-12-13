@@ -15,6 +15,7 @@
 - Fixed voucher codes not being generated when the “Voucher Code Characters” setting contained accented or other non-ASCII characters, or was blank.
 - Fixed saving the Emails settings deleting the voucher code field layout, which made every code's custom field values unavailable.
 - Fixed customers being unable to pay for an order with a gift voucher when a payment was declined after an earlier off-site payment attempt.
+- Fixed order emails being sent by a queue worker before all of the order's voucher codes had been created.
 
 ## 4.1.2 - 2026-12-05
 

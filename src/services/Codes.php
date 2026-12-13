@@ -21,12 +21,14 @@ use craft\commerce\enums\LineItemType;
 use craft\commerce\events\ProcessPaymentEvent;
 use craft\commerce\models\LineItem;
 use craft\commerce\Plugin as Commerce;
+use craft\commerce\queue\jobs\SendEmail;
 
 use yii\base\ActionEvent;
 use yii\base\Component;
 use yii\base\Event;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
+use yii\queue\ExecEvent;
 use yii\web\BadRequestHttpException;
 
 use DateTime;
@@ -55,6 +57,40 @@ class Codes extends Component
     {
         /* @noinspection PhpIncompatibleReturnTypeInspection */
         return Craft::$app->getElements()->getElementById($codeId, Code::class, $siteId);
+    }
+
+    /**
+     * Commerce queues an order's emails before its codes are created, so a queue worker could send them too early. Lock
+     * the order until its codes exist.
+     */
+    public function handleBeforeCompleteOrder(Event $event): void
+    {
+        /** @var Order $order */
+        $order = $event->sender;
+
+        foreach ($order->getLineItems() as $lineItem) {
+            // Custom line items don't have a purchasable, and throw when asked for one.
+            if ($lineItem->type === LineItemType::Purchasable && $lineItem->getPurchasable() instanceof Voucher) {
+                Craft::$app->getMutex()->acquire(self::_getOrderLockName((int)$order->id));
+
+                return;
+            }
+        }
+    }
+
+    public function handleBeforeQueueJob(ExecEvent $event): void
+    {
+        if (!$event->job instanceof SendEmail) {
+            return;
+        }
+
+        $mutex = Craft::$app->getMutex();
+        $lockName = self::_getOrderLockName($event->job->orderId);
+
+        // Send the email anyway if it takes longer than this, as the job itself is only allowed 60 seconds.
+        if ($mutex->acquire($lockName, 30)) {
+            $mutex->release($lockName);
+        }
     }
 
     public static function handleCompletedOrder(Event $event): void
@@ -102,6 +138,8 @@ class Codes extends Component
             ]);
 
             GiftVoucher::error($error);
+        } finally {
+            Craft::$app->getMutex()->release(self::_getOrderLockName((int)$event->sender->id));
         }
     }
 
@@ -441,5 +479,14 @@ class Codes extends Component
         $configData = [$fieldLayoutUid => $fieldLayout->getConfig()];
 
         $projectConfig->set(self::CONFIG_FIELDLAYOUT_KEY, $configData);
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    private static function _getOrderLockName(int $orderId): string
+    {
+        return 'giftVoucherOrderCodes:' . $orderId;
     }
 }
