@@ -176,7 +176,7 @@ class VoucherTypes extends Component
             $voucherTypeRecord->name = $data['name'];
             $voucherTypeRecord->handle = $data['handle'];
             $voucherTypeRecord->skuFormat = $data['skuFormat'];
-            $voucherTypeRecord->descriptionFormat = $data['descriptionFormat'];
+            $voucherTypeRecord->descriptionFormat = $data['descriptionFormat'] ?? null;
 
             if (!empty($data['voucherFieldLayouts']) && !empty($config = reset($data['voucherFieldLayouts']))) {
                 // Save the main field layout
