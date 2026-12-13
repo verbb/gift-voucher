@@ -7,6 +7,7 @@
 
 ### Fixed
 - Fixed a moderate-severity information disclosure vulnerability.
+- Fixed voucher code custom field values not being migrated when upgrading to Craft 5. Sites that have already upgraded have their code values restored from the old content table for codes that haven't been given new field values since.
 
 ## 4.1.2 - 2026-12-05
 

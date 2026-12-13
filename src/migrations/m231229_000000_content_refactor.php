@@ -2,8 +2,10 @@
 namespace verbb\giftvoucher\migrations;
 
 use verbb\giftvoucher\GiftVoucher;
+use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\elements\Voucher;
 
+use Craft;
 use craft\db\Query;
 use craft\migrations\BaseContentRefactorMigration;
 
@@ -20,6 +22,12 @@ class m231229_000000_content_refactor extends BaseContentRefactorMigration
                 $type->getFieldLayout(),
             );
         }
+
+        // Codes have their own content (the Code field layout), which needs moving as well.
+        $this->updateElements(
+            (new Query())->from('{{%giftvoucher_codes}}'),
+            Craft::$app->getFields()->getLayoutByType(Code::class),
+        );
 
         return true;
     }
