@@ -25,6 +25,7 @@ use craft\commerce\base\RequestResponseInterface;
 use craft\commerce\elements\Order;
 use craft\commerce\events\ProcessPaymentEvent;
 use craft\commerce\events\TransactionEvent;
+use craft\commerce\models\Transaction as PaymentTransaction;
 use craft\commerce\records\Transaction as TransactionRecord;
 
 class Reservations extends Component
@@ -174,6 +175,7 @@ class Reservations extends Component
             $transaction->commit();
         } catch (Throwable $e) {
             $transaction->rollBack();
+
             throw $e;
         }
     }
@@ -260,6 +262,7 @@ class Reservations extends Component
             $transaction->commit();
         } catch (Throwable $e) {
             $transaction->rollBack();
+
             throw $e;
         }
     }
@@ -281,6 +284,7 @@ class Reservations extends Component
 
             if (!$this->_isActive($reservation)) {
                 $transaction->rollBack();
+
                 return false;
             }
 
@@ -294,6 +298,7 @@ class Reservations extends Component
             return true;
         } catch (Throwable $e) {
             $transaction->rollBack();
+
             throw $e;
         }
     }
@@ -318,20 +323,18 @@ class Reservations extends Component
     {
         $this->_recordTransaction($event->order, $event->transaction->hash ?? null);
 
-        if ($this->_isDefinitiveFailure($event->response) && !$this->_hasOtherLivePayment($event->order, $event->transaction->id)) {
-            $this->_releaseOrderReservations($event->order, 'Payment was declined before completion.');
+        if ($this->_isDefinitiveFailure($event->response)) {
+            $this->_resolveDeclinedPayment($event->order, $event->transaction, 'Payment was declined before completion.');
         }
     }
 
     public function handleAfterCompletePayment(TransactionEvent $event): void
     {
         $transaction = $event->transaction;
-        $children = Commerce::getInstance()->getTransactions()->getChildrenByTransactionId($transaction->id);
-        usort($children, static fn(mixed $first, mixed $second): int => $first->id <=> $second->id);
-        $child = $children ? end($children) : null;
+        $child = $this->_getLatestChildTransaction($transaction);
 
-        if ($child && $child->status === TransactionRecord::STATUS_FAILED && !$this->_hasOtherLivePayment($transaction->getOrder(), $transaction->id)) {
-            $this->_releaseOrderReservations($transaction->getOrder(), 'Off-site payment was declined before completion.');
+        if ($child && $child->status === TransactionRecord::STATUS_FAILED) {
+            $this->_resolveDeclinedPayment($transaction->getOrder(), $transaction, 'Off-site payment was declined before completion.');
         }
     }
 
@@ -342,6 +345,7 @@ class Reservations extends Component
 
         if ($transaction->status === TransactionRecord::STATUS_FAILED) {
             $this->_markOrderForReview($order, $transaction->hash, $transaction->message);
+
             return;
         }
 
@@ -431,22 +435,48 @@ class Reservations extends Component
         ]);
     }
 
-    private function _releaseOrderReservations(Order $order, string $message): void
+    private function _resolveDeclinedPayment(Order $order, PaymentTransaction $payment, string $message): void
     {
+        $livePayment = $this->_getOtherLivePayment($order, $payment->id);
+        $children = Commerce::getInstance()->getTransactions()->getChildrenByTransactionId($payment->id);
+        $hashes = array_map(static fn(PaymentTransaction $transaction): ?string => $transaction->hash, [$payment, ...$children]);
+
         foreach ($this->_getActiveOrderReservations($order) as $reservation) {
-            $this->releaseReservation((int)$reservation->id, $message);
+            // This decline says nothing about another payment whose result is unknown, so leave its hold for staff to check.
+            if ($reservation->status === self::STATUS_REVIEW && !in_array($reservation->transactionHash, $hashes, true)) {
+                continue;
+            }
+
+            if (!$livePayment) {
+                $this->releaseReservation((int)$reservation->id, $message);
+
+                continue;
+            }
+
+            // Another attempt may still settle, so keep the value held for it. Saving the declined transaction marked the
+            // hold for review, which would block every later attempt.
+            Reservation::updateAll([
+                'status' => self::STATUS_HELD,
+                'transactionHash' => $livePayment->hash,
+                'message' => null,
+            ], [
+                'id' => $reservation->id,
+                'status' => self::STATUS_REVIEW,
+                'transactionHash' => $hashes,
+            ]);
         }
     }
 
     private function _markOrderForReview(Order $order, ?string $transactionHash, ?string $message): void
     {
+        // Leave a hold that already needs review as it is, so staff can still see the payment that caused it.
         Reservation::updateAll([
             'status' => self::STATUS_REVIEW,
             'transactionHash' => $transactionHash,
             'message' => $message ?: 'The payment result was ambiguous and requires review.',
         ], [
             'orderNumber' => $order->number,
-            'status' => $this->_activeStatuses(),
+            'status' => self::STATUS_HELD,
         ]);
     }
 
@@ -460,7 +490,7 @@ class Reservations extends Component
             'transactionHash' => $transactionHash,
         ], [
             'orderNumber' => $order->number,
-            'status' => $this->_activeStatuses(),
+            'status' => self::STATUS_HELD,
         ]);
     }
 
@@ -529,7 +559,7 @@ class Reservations extends Component
         return !$response->isSuccessful() && !$response->isProcessing() && !$response->isRedirect();
     }
 
-    private function _hasOtherLivePayment(Order $order, ?int $excludedTransactionId): bool
+    private function _getOtherLivePayment(Order $order, int $excludedTransactionId): ?PaymentTransaction
     {
         $transactions = Commerce::getInstance()->getTransactions()->getAllTopLevelTransactionsByOrderId($order->id);
 
@@ -538,12 +568,25 @@ class Reservations extends Component
                 continue;
             }
 
+            // Commerce leaves an off-site attempt as a redirect for good, and records a decline on a child transaction.
+            if ($transaction->status === TransactionRecord::STATUS_REDIRECT && $this->_getLatestChildTransaction($transaction)?->status === TransactionRecord::STATUS_FAILED) {
+                continue;
+            }
+
             // A separate attempt may still settle, or may already have settled before order completion finished.
             if (in_array($transaction->status, [TransactionRecord::STATUS_PENDING, TransactionRecord::STATUS_REDIRECT, TransactionRecord::STATUS_PROCESSING, TransactionRecord::STATUS_SUCCESS], true)) {
-                return true;
+                return $transaction;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    private function _getLatestChildTransaction(PaymentTransaction $transaction): ?PaymentTransaction
+    {
+        $children = Commerce::getInstance()->getTransactions()->getChildrenByTransactionId($transaction->id);
+        usort($children, static fn(PaymentTransaction $first, PaymentTransaction $second): int => $first->id <=> $second->id);
+
+        return $children ? end($children) : null;
     }
 }
