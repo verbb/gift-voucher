@@ -124,10 +124,10 @@ class GiftVoucher extends Plugin
             $this->_registerPermissions();
         }
 
-        // Setup dynamics component for code storage, because it can't be done in `static::config()`
-        $components = $this->getComponents();
-        $components['codeStorage'] = $this->getSettings()->codeStorage;
-        $this->setComponents($components);
+        // Setup dynamics component for code storage, because it can't be done in `static::config()`.
+        // Only register this one component, as re-setting all components would discard the service instances
+        // that the event and project config handlers above are already bound to.
+        $this->set('codeStorage', $this->getSettings()->codeStorage);
     }
 
     public function afterInstall(): void

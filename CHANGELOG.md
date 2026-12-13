@@ -16,6 +16,7 @@
 - Fixed saving the Emails settings deleting the voucher code field layout, which made every code's custom field values unavailable.
 - Fixed customers being unable to pay for an order with a gift voucher when a payment was declined after an earlier off-site payment attempt.
 - Fixed order emails being sent by a queue worker before all of the order's voucher codes had been created.
+- Fixed voucher types saved or deleted in a request (such as in a migration) not being reflected in voucher type lookups for the rest of that request, which caused errors when saving vouchers of a newly created type.
 
 ## 4.1.2 - 2026-12-05
 
