@@ -306,6 +306,7 @@ class VoucherTypes extends Component
             $transaction->commit();
         } catch (Throwable $e) {
             $transaction->rollBack();
+
             throw $e;
         }
 
@@ -316,6 +317,7 @@ class VoucherTypes extends Component
         if ($this->hasEventHandlers(self::EVENT_AFTER_SAVE_VOUCHERTYPE)) {
             $this->trigger(self::EVENT_AFTER_SAVE_VOUCHERTYPE, new VoucherTypeEvent([
                 'voucherType' => $this->getVoucherTypeById($voucherTypeRecord->id),
+                'isNew' => $isNewVoucherType,
             ]));
         }
     }
@@ -324,6 +326,7 @@ class VoucherTypes extends Component
     {
         $voucherType = $this->getVoucherTypeById($id);
         Craft::$app->getProjectConfig()->remove(self::CONFIG_VOUCHERTYPES_KEY . '.' . $voucherType->uid);
+
         return true;
     }
 

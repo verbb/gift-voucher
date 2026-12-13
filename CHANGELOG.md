@@ -37,6 +37,7 @@
 - Fixed the Duplicate action being available on the Voucher Codes index, where it always failed.
 - Fixed the Voucher Codes index running extra order queries for every row in the Order column.
 - Fixed the “Manage gift vouchers” order action not appearing in the control panel when Craft is configured without a `cpTrigger`.
+- Fixed the `afterSaveVoucherType` event's `isNew` property always being `false`.
 
 ## 4.1.2 - 2026-12-05
 
