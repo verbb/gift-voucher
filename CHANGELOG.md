@@ -27,6 +27,7 @@
 - Fixed an error on the Vouchers index when showing the Price column.
 - Fixed values for code fields that use a “Gift Voucher” condition not being saved, as the condition never matched the code's voucher.
 - Fixed the “Voucher Code Character Length” setting accepting a blank, zero or negative value, which caused voucher code generation to hang.
+- Fixed changing a voucher code's voucher in the control panel not being saved.
 
 ## 4.1.2 - 2026-12-05
 

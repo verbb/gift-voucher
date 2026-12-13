@@ -312,7 +312,8 @@ class Code extends Element
 
     public function getVoucher(): ?Voucher
     {
-        if ($this->_voucher) {
+        // Ignore a cached voucher once the code has been reassigned to another one
+        if ($this->_voucher && $this->_voucher->id === $this->voucherId) {
             return $this->_voucher;
         }
 
@@ -467,10 +468,12 @@ class Code extends Element
             $codeRecord->id = $this->id;
         }
 
+        // Staff can reassign a code to another voucher, but the order, line item and code key stay as the code was issued
+        $codeRecord->voucherId = $this->voucherId;
+
         if ($isNew) {
             $codeRecord->lineItemId = $this->lineItemId;
             $codeRecord->orderId = $this->orderId;
-            $codeRecord->voucherId = $this->voucherId;
 
             // Generate a code key if not already set
             $codeRecord->codeKey = $this->codeKey ?? $this->generateCodeKey();
