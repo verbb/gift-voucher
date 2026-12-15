@@ -8,11 +8,7 @@ use verbb\giftvoucher\models\VoucherType;
 use craft\base\Element;
 use craft\db\Query;
 use craft\elements\db\ElementQuery;
-use craft\helpers\ArrayHelper;
-use craft\helpers\StringHelper;
 use craft\helpers\Db;
-
-use DateTime;
 
 class CodeQuery extends ElementQuery
 {
@@ -27,6 +23,8 @@ class CodeQuery extends ElementQuery
     public mixed $originalAmount = null;
     public mixed $currentAmount = null;
     public mixed $expiryDate = null;
+    public mixed $before = null;
+    public mixed $after = null;
 
     protected array $defaultOrderBy = ['giftvoucher_codes.dateCreated' => SORT_DESC];
 
@@ -53,14 +51,6 @@ class CodeQuery extends ElementQuery
                 break;
             case 'type':
                 $this->type($value);
-
-                break;
-            case 'before':
-                $this->before($value);
-
-                break;
-            case 'after':
-                $this->after($value);
 
                 break;
             default:
@@ -103,26 +93,16 @@ class CodeQuery extends ElementQuery
         return $this;
     }
 
-    public function before($value): static
+    public function before(mixed $value): static
     {
-        if ($value instanceof DateTime) {
-            $value = $value->format(DateTime::W3C);
-        }
-
-        $this->dateCreated = is_string($this->dateCreated) ? StringHelper::split($this->dateCreated) : ArrayHelper::toArray($this->dateCreated);
-        $this->dateCreated[] = '<' . $value;
+        $this->before = $value;
 
         return $this;
     }
 
-    public function after($value): static
+    public function after(mixed $value): static
     {
-        if ($value instanceof DateTime) {
-            $value = $value->format(DateTime::W3C);
-        }
-
-        $this->dateCreated = is_string($this->dateCreated) ? StringHelper::split($this->dateCreated) : ArrayHelper::toArray($this->dateCreated);
-        $this->dateCreated[] = '>=' . $value;
+        $this->after = $value;
 
         return $this;
     }
@@ -219,6 +199,15 @@ class CodeQuery extends ElementQuery
 
         if ($this->expiryDate) {
             $this->subQuery->andWhere(Db::parseDateParam('giftvoucher_codes.expiryDate', $this->expiryDate));
+        }
+
+        // Each of these narrows the results, so a range returns only the codes created within it.
+        if ($this->before) {
+            $this->subQuery->andWhere(Db::parseDateParam('elements.dateCreated', $this->before, '<'));
+        }
+
+        if ($this->after) {
+            $this->subQuery->andWhere(Db::parseDateParam('elements.dateCreated', $this->after, '>='));
         }
 
         return parent::beforePrepare();

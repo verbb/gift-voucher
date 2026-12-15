@@ -9,8 +9,6 @@ use Craft;
 use craft\db\Query;
 use craft\db\QueryAbortedException;
 use craft\elements\db\ElementQuery;
-use craft\helpers\ArrayHelper;
-use craft\helpers\StringHelper;
 use craft\helpers\Db;
 
 use DateTime;
@@ -25,6 +23,8 @@ class VoucherQuery extends ElementQuery
     public mixed $sku = null;
     public mixed $typeId = null;
     public mixed $postDate = null;
+    public mixed $before = null;
+    public mixed $after = null;
     public mixed $expiryDate = null;
     public mixed $promotable = null;
     public mixed $availableForPurchase = null;
@@ -48,12 +48,7 @@ class VoucherQuery extends ElementQuery
         switch ($name) {
             case 'type':
                 $this->type($value);
-                break;
-            case 'before':
-                $this->before($value);
-                break;
-            case 'after':
-                $this->after($value);
+
                 break;
             default:
                 parent::__set($name, $value);
@@ -87,35 +82,27 @@ class VoucherQuery extends ElementQuery
     public function price($value): static
     {
         $this->price = $value;
+
         return $this;
     }
 
     public function sku($value): static
     {
         $this->sku = $value;
-        return $this;
-    }
-
-    public function before($value): static
-    {
-        if ($value instanceof DateTime) {
-            $value = $value->format(DateTime::W3C);
-        }
-
-        $this->postDate = is_string($this->postDate) ? StringHelper::split($this->postDate) : ArrayHelper::toArray($this->postDate);
-        $this->postDate[] = '<' . $value;
 
         return $this;
     }
 
-    public function after($value): static
+    public function before(mixed $value): static
     {
-        if ($value instanceof DateTime) {
-            $value = $value->format(DateTime::W3C);
-        }
+        $this->before = $value;
 
-        $this->postDate = is_string($this->postDate) ? StringHelper::split($this->postDate) : ArrayHelper::toArray($this->postDate);
-        $this->postDate[] = '>=' . $value;
+        return $this;
+    }
+
+    public function after(mixed $value): static
+    {
+        $this->after = $value;
 
         return $this;
     }
@@ -188,6 +175,15 @@ class VoucherQuery extends ElementQuery
 
         if ($this->postDate) {
             $this->subQuery->andWhere(Db::parseDateParam('giftvoucher_vouchers.postDate', $this->postDate));
+        }
+
+        // Each of these narrows the results, so a range returns only the vouchers posted within it.
+        if ($this->before) {
+            $this->subQuery->andWhere(Db::parseDateParam('giftvoucher_vouchers.postDate', $this->before, '<'));
+        }
+
+        if ($this->after) {
+            $this->subQuery->andWhere(Db::parseDateParam('giftvoucher_vouchers.postDate', $this->after, '>='));
         }
 
         if ($this->expiryDate) {
