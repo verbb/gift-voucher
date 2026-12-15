@@ -98,6 +98,7 @@ namespace verbb\giftvoucher\elements {
         public ?\DateTime $expiryDate = null;
         public int $available = 10;
         public function __construct(public int $id, public string $codeKey) {}
+        public function getVoucher(): object { return new \stdClass(); }
         public static function findOne($criteria): ?self
         {
             self::$lookups[] = $criteria;

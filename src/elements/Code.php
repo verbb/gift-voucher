@@ -65,17 +65,11 @@ class Code extends Element
     {
         $voucherTypes = GiftVoucher::$plugin->getVoucherTypes()->getAllVoucherTypes();
 
-        $voucherTypeIds = [];
-
-        foreach ($voucherTypes as $voucherType) {
-            $voucherTypeIds[] = $voucherType->id;
-        }
-
         $sources = [
             [
                 'key' => '*',
                 'label' => Craft::t('gift-voucher', 'All voucher types'),
-                'criteria' => ['typeId' => $voucherTypeIds],
+                // No voucher type criteria, so codes whose voucher was permanently deleted are still listed.
                 'defaultSort' => ['dateCreated', 'desc'],
             ],
         ];

@@ -73,7 +73,7 @@ class Reservations extends Component
             return [];
         }
 
-        // Code element queries only return codes whose voucher still exists, but the value was redeemed either way.
+        // Read the codes directly, so a code is included whatever its voucher's state, as the value was redeemed either way.
         $rows = (new Query())
             ->select([
                 'codes.id',

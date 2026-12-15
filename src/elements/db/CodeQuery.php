@@ -181,7 +181,9 @@ class CodeQuery extends ElementQuery
         }
 
         $this->joinElementTable('giftvoucher_codes');
-        $this->subQuery->innerJoin('{{%giftvoucher_vouchers}} giftvoucher_vouchers', '[[giftvoucher_codes.voucherId]] = [[giftvoucher_vouchers.id]]');
+        // Permanently deleting a voucher sets its codes' `voucherId` to null but keeps their balances,
+        // so a left join keeps those codes visible in the control panel instead of hiding them.
+        $this->subQuery->leftJoin('{{%giftvoucher_vouchers}} giftvoucher_vouchers', '[[giftvoucher_codes.voucherId]] = [[giftvoucher_vouchers.id]]');
 
         $this->query->select([
             'giftvoucher_codes.id',

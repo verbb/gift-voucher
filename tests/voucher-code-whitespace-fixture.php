@@ -71,6 +71,7 @@ namespace verbb\giftvoucher\elements {
         public static array $records = [];
         public ?\DateTime $expiryDate = null;
         public function __construct(public int $id, public string $codeKey, public int $available = 10) {}
+        public function getVoucher(): object { return new \stdClass(); }
 
         // Code keys are matched exactly, as the database query does.
         public static function findOne($criteria): ?self

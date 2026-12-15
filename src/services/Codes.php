@@ -403,6 +403,14 @@ class Codes extends Component
             return false;
         }
 
+        // The adjuster ignores a code whose voucher is deleted or trashed, so reject it here
+        // rather than add it to the cart without a discount.
+        if (!$code->getVoucher()) {
+            $error = Craft::t('gift-voucher', 'Voucher code is not valid');
+
+            return false;
+        }
+
         // Check if voucher has an amount left
         if (GiftVoucher::$plugin->getReservations()->getAvailableAmount($code, $order) <= 0) {
             $error = Craft::t('gift-voucher', 'Voucher code has no amount left');
