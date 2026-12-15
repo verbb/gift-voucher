@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Changed
+- Now requires Craft `5.2.0+`.
+- Now requires Craft Commerce `5.1.0+`. Gift Voucher has relied on line item features added in Commerce 5.1 since 4.0.4, so on Commerce 5.0 adding items to the cart, checking out and downloading voucher PDFs failed.
 - Commerce's order page, **Expanded** order exports and **Manage gift vouchers** now show only the last four characters of a voucher code to staff without the **Manage codes** permission. Codes shorter than eight characters are hidden completely. Customers, site templates, emails and PDFs still get the full code.
 - Improved the performance of the voucher code edit screen for codes with many redemptions.
 
