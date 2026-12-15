@@ -69,6 +69,18 @@ class Voucher extends Purchasable
         return true;
     }
 
+    public static function statuses(): array
+    {
+        return [
+            self::STATUS_LIVE => Craft::t('gift-voucher', 'Live'),
+            self::STATUS_PENDING => Craft::t('gift-voucher', 'Pending'),
+            self::STATUS_EXPIRED => Craft::t('gift-voucher', 'Expired'),
+            // Kept so existing status conditions that use Enabled still work.
+            self::STATUS_ENABLED => Craft::t('gift-voucher', 'Enabled'),
+            self::STATUS_DISABLED => Craft::t('gift-voucher', 'Disabled'),
+        ];
+    }
+
     public static function isLocalized(): bool
     {
         return true;
@@ -310,14 +322,12 @@ class Voucher extends Purchasable
         return null;
     }
 
+    /**
+     * Kept for existing callers. Craft reads the static `statuses()` for the index status menu and status conditions.
+     */
     public function getStatuses(): array
     {
-        return [
-            self::STATUS_LIVE => Craft::t('gift-voucher', 'Live'),
-            self::STATUS_PENDING => Craft::t('gift-voucher', 'Pending'),
-            self::STATUS_EXPIRED => Craft::t('gift-voucher', 'Expired'),
-            self::STATUS_DISABLED => Craft::t('gift-voucher', 'Disabled'),
-        ];
+        return static::statuses();
     }
 
     public function setEagerLoadedElements(string $handle, array $elements, EagerLoadPlan $plan): void
