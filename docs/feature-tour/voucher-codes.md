@@ -3,6 +3,8 @@
 ## Overview
 Voucher codes are unique codes generated automatically after the purchase of a voucher. You can add these manually through the control panel at any time, with the code generating automatically for you.
 
+Codes for an order are generated once, when the order is completed. Don't edit voucher line items on a completed order. Adding a voucher or raising its quantity in the control panel generates no extra code, even when the customer pays the difference. To give a customer more value after their order is complete, add a code manually or raise an existing code's **Current Amount**.
+
 Control panel users need the **Manage codes** permission to view, list, or export voucher codes.
 
 The overview provides a list of all codes and their details listed below:
