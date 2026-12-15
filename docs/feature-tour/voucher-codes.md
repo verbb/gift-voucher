@@ -19,7 +19,7 @@ The overview provides a list of all codes and their details listed below:
 - **Delete** - Manually added codes can be deleted. This option is not available for codes generated from a customer purchase.
 
 ## Edit
-In the case that a voucher code has expired and was not used, you can change the **Expiry Date** to make it valid again. You can also adjust the **Amount** or set **Redeemed** back to no.
+In the case that a voucher code has expired and was not used, you can change the **Expiry Date** to make it valid again. You can also adjust the **Current Amount** or set **Redeemed** back to no. The current amount can go above the **Original Amount**, so you can top up a code when a customer adds value to their gift card.
 
 ![Editing a gift voucher code](../../screenshots/code-editor.png)
 
