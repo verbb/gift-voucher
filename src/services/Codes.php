@@ -6,6 +6,7 @@ use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\elements\Voucher;
 use verbb\giftvoucher\events\MatchCodeEvent;
 use verbb\giftvoucher\events\PopulateCodeFromLineItemEvent;
+use verbb\giftvoucher\helpers\CodeHelper;
 use verbb\giftvoucher\models\Settings;
 
 use Craft;
@@ -145,7 +146,7 @@ class Codes extends Component
 
     public function isCodeKeyUnique(string $codeKey): bool
     {
-        return !(bool)Code::findOne(['codeKey' => $codeKey]);
+        return !CodeHelper::isCodeKeyUsed($codeKey);
     }
 
     /**
@@ -380,7 +381,7 @@ class Codes extends Component
 
     public function matchCode($codeKey, &$error = '', ?Order $order = null): bool
     {
-        $code = Code::findOne(['codeKey' => $codeKey]);
+        $code = is_string($codeKey) ? CodeHelper::getCodeByKey($codeKey) : Code::findOne(['codeKey' => $codeKey]);
 
         if ($this->hasEventHandlers(self::EVENT_BEFORE_MATCH_CODE)) {
             $event = new MatchCodeEvent([

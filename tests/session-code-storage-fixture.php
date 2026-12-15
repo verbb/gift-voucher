@@ -74,6 +74,7 @@ namespace {
         }
 
         public function getElements(): self { return $this; }
+        public function getDb(): object { return new class { public function getIsPgsql(): bool { return false; } }; }
 
         public function saveElement($element, bool $runValidation = true): bool
         {

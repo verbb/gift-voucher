@@ -12,6 +12,7 @@
 - Fixed a moderate-severity information disclosure vulnerability.
 - Fixed voucher codes being added to the cart without a discount when their voucher had been deleted. Those codes are now refused.
 - Fixed voucher codes disappearing from the control panel when their voucher was permanently deleted.
+- Fixed voucher codes only being accepted in their exact letter case on PostgreSQL. A code entered in another case is now accepted, as it already was on MySQL, unless it matches more than one code.
 - Fixed the Vouchers index status menu and voucher status conditions not offering the Live, Pending and Expired statuses. Enabled is still offered, so existing status conditions keep working.
 - Fixed the `after` and `before` voucher and code query params returning everything when used together. They now return only the vouchers or codes between the two dates, as documented.
 - Fixed voucher code custom field values not being migrated when upgrading to Craft 5. Sites that have already upgraded have their code values restored from the old content table for codes that haven't been given new field values since.

@@ -138,6 +138,7 @@ namespace {
     class FixtureApp
     {
         public Order $cart;
+        public function getDb(): object { return new class { public function getIsPgsql(): bool { return false; } }; }
         public mixed $storage;
         public array $couponLookups = [];
         public function getSettings(): object { return (object)['cartVariable' => 'cart']; }
