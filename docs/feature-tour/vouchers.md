@@ -20,4 +20,6 @@ Each field is fairly self-explanatory, but the following fields are available fo
 - **Custom amount** - You can enable a custom amount for vouchers, which allows the customer purchasing this voucher to set its value. Be aware that you have to tweak your front-end templates for [Custom Amounts →](docs:feature-tour/custom-amounts).
 - **Price** - Provide the amount this voucher should provide off of the total customer order.
 
+Commerce pricing rules don't change what customers pay for a voucher, even a rule that selects the voucher by name. A store that still has Commerce sales from before pricing rules can discount vouchers with those sales. The code the customer receives is still worth the voucher's full price.
+
 Once you've created your first voucher, you'll want to show it to your customers. To do this, you'll need to implement some template code. Start with our [Template Guide →](docs:template-guides/single-voucher).
