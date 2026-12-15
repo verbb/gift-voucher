@@ -15,6 +15,7 @@
 - Fixed voucher codes only being accepted in their exact letter case on PostgreSQL. A code entered in another case is now accepted, as it already was on MySQL, unless it matches more than one code.
 - Fixed the Vouchers index status menu and voucher status conditions not offering the Live, Pending and Expired statuses. Enabled is still offered, so existing status conditions keep working.
 - Fixed the `after` and `before` voucher and code query params returning everything when used together. They now return only the vouchers or codes between the two dates, as documented.
+- Fixed the Klaviyo Connect integration never sending a voucher's slug and URL. They're now added to the line item properties Klaviyo Connect sends, without replacing any it sets itself.
 - Fixed voucher code custom field values not being migrated when upgrading to Craft 5. Sites that have already upgraded have their code values restored from the old content table for codes that haven't been given new field values since.
 - Fixed payments failing for the outstanding balance of an order completed before updating to Gift Voucher 4.0.20, or placing a hold on its voucher code that Retry could then redeem a second time.
 - Fixed gift voucher codes being debited for included tax that Commerce removes (for addresses outside the tax zone or with a valid VAT ID) when vouchers apply before tax, which could also leave the order total below zero.

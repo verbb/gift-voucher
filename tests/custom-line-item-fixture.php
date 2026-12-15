@@ -61,4 +61,26 @@ $event = new AddLineItemCustomPropertiesEvent([
 (new KlaviyoConnect())->addLineItemCustomProperties($event);
 check('Klaviyo Connect properties for a custom line item are left alone', $event->properties === ['ProductName' => 'Custom line item fixture']);
 
+// For a voucher, the handler adds the voucher's slug and URL to what Klaviyo Connect has already set.
+$voucher = $voucherItem->getPurchasable();
+$klaviyoProperties = ['ProductName' => 'Klaviyo name', 'SKU' => 'KLAVIYO-SKU', 'Quantity' => 1];
+$event = new AddLineItemCustomPropertiesEvent([
+    'properties' => $klaviyoProperties,
+    'order' => $order,
+    'lineItem' => $voucherItem,
+    'event' => 'Placed Order',
+]);
+(new KlaviyoConnect())->addLineItemCustomProperties($event);
+$expected = $klaviyoProperties + ['Slug' => $voucher->slug] + ($voucher->getUrl() ? ['ProductURL' => $voucher->getUrl()] : []);
+check('A voucher line item keeps Klaviyo Connect\'s properties and gains its slug and URL', $event->properties === $expected);
+
+$event = new AddLineItemCustomPropertiesEvent([
+    'properties' => ['Slug' => 'klaviyo-slug', 'ProductURL' => 'https://example.test/klaviyo'],
+    'order' => $order,
+    'lineItem' => $voucherItem,
+    'event' => 'Placed Order',
+]);
+(new KlaviyoConnect())->addLineItemCustomProperties($event);
+check('A slug and URL Klaviyo Connect set itself are kept', $event->properties === ['Slug' => 'klaviyo-slug', 'ProductURL' => 'https://example.test/klaviyo']);
+
 echo "Done\n";

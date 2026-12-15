@@ -28,20 +28,20 @@ class KlaviyoConnect extends Component
             return;
         }
 
-        if (is_a($lineItem->purchasable, Voucher::class)) {
-            $voucher = $lineItem->purchasable->voucher ?? [];
+        $voucher = $lineItem->getPurchasable();
 
-            if ($voucher) {
-                $e->properties = [
-                    'ProductName' => $voucher->title,
-                    'Slug' => $lineItem->purchasable->voucher->slug,
-                    'ProductURL' => $voucher->getUrl(),
-                    'ItemPrice' => $lineItem->price,
-                    'RowTotal' => $lineItem->subtotal,
-                    'Quantity' => $lineItem->qty,
-                    'SKU' => $lineItem->purchasable->sku,
-                ];
-            }
+        if (!$voucher instanceof Voucher) {
+            return;
         }
+
+        // Add the voucher's slug and URL to the properties Klaviyo Connect has already set, keeping any it set itself.
+        $properties = is_array($e->properties) ? $e->properties : [];
+        $properties['Slug'] ??= $voucher->slug;
+
+        if ($url = $voucher->getUrl()) {
+            $properties['ProductURL'] ??= $url;
+        }
+
+        $e->properties = $properties;
     }
 }
