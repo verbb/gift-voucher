@@ -5,6 +5,7 @@ use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\elements\Voucher;
 use verbb\giftvoucher\helpers\VoucherHelper;
+use verbb\giftvoucher\storage\Session;
 
 use Craft;
 use craft\base\Element;
@@ -296,6 +297,8 @@ class VouchersController extends Controller
                 'id' => $code->id,
                 'label' => $canViewCodes ? $code->codeKey : $codeMasking->maskCode($code->codeKey),
             ], GiftVoucher::$plugin->getCodeStorage()->getCodes($order)),
+            // Session code storage only knows the codes added in the current browser.
+            'usesSessionStorage' => GiftVoucher::$plugin->getCodeStorage() instanceof Session,
         ];
 
         $html = $this->getView()->renderTemplate('gift-voucher/vouchers/_modal', $variables);

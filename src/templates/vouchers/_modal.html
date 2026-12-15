@@ -1,5 +1,13 @@
 {% import '_includes/forms' as forms %}
 
+{% if usesSessionStorage ?? false %}
+    <p class="warning has-icon">
+        <span class="icon" aria-hidden="true"></span>
+        <span class="visually-hidden">{{ 'Warning:' | t('app') }} </span>
+        <span>{{ 'Codes the customer added in their own browser aren’t listed here, and adding a code or taking a payment in the control panel removes them from the order. Use order-based code storage to manage customers’ codes in the control panel.' | t('gift-voucher') }}</span>
+    </p>
+{% endif %}
+
 {% if codes %}
     <h3>{{ 'Voucher Codes' }}</h3>
 

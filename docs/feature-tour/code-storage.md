@@ -4,6 +4,8 @@ When a Gift Voucher Code has been applied to a cart, and the discount taken off 
 ## Session-Based
 Gift Voucher achieves this through a Code Storage service. By default, this uses session-based storage to record all applied voucher codes against the current cart. These codes are then removed when the order is complete.
 
+Session-based storage ties each code to the browser that added it. Staff working on a customer's cart from the order page in the control panel don't have the customer's codes. Adding a code with **Manage gift vouchers**, or taking a payment, removes the codes the customer added in their own browser, and the payment charges the full price. The **Manage gift vouchers** window shows a warning when session-based storage is in use. If staff manage customers' carts in the control panel, use [order-based storage](#order-based).
+
 Session-based storage may be unavailable when an off-site gateway returns in another request. The completed order still redeems its saved voucher adjustments, but the returning browser may no longer be able to display or remove the original code from its session.
 
 ## Order-Based

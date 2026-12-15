@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Added a warning to **Manage gift vouchers** on the order page when session-based code storage is in use, as staff can't see or keep the codes a customer added in their own browser ([#28](https://github.com/verbb/gift-voucher/issues/28)).
+
 ### Changed
 - Now requires Craft `5.2.0+`.
 - Now requires Craft Commerce `5.1.0+`. Gift Voucher has relied on line item features added in Commerce 5.1 since 4.0.4, so on Commerce 5.0 adding items to the cart, checking out and downloading voucher PDFs failed.

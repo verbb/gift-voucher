@@ -29,6 +29,7 @@ return [
   'Code' => 'Code',
   'Code deleted.' => 'Code deleted.',
   'Code key' => 'Code key',
+  'Codes the customer added in their own browser aren’t listed here, and adding a code or taking a payment in the control panel removes them from the order. Use order-based code storage to manage customers’ codes in the control panel.' => 'Codes the customer added in their own browser aren’t listed here, and adding a code or taking a payment in the control panel removes them from the order. Use order-based code storage to manage customers’ codes in the control panel.',
   'Codes' => 'Codes',
   'Code saved.' => 'Code saved.',
   'Codes deleted.' => 'Codes deleted.',
