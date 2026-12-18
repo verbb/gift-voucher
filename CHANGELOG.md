@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.0 - 2026-12-19
 
 ### Added
 - Added a warning to **Manage gift vouchers** on the order page when session-based code storage is in use, as staff can't see or keep the codes a customer added in their own browser ([#28](https://github.com/verbb/gift-voucher/issues/28)).
