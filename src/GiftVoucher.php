@@ -223,6 +223,8 @@ class GiftVoucher extends Plugin
         Event::on(Order::class, Order::EVENT_BEFORE_COMPLETE_ORDER, [$this->getReservations(), 'handleBeforeCompleteOrder']);
         Event::on(Order::class, Order::EVENT_BEFORE_COMPLETE_ORDER, [$this->getCodes(), 'handleBeforeCompleteOrder']);
         Event::on(Order::class, Order::EVENT_AFTER_COMPLETE_ORDER, [$this->getCodes(), 'handleCompletedOrder']);
+        Event::on(Order::class, Order::EVENT_BEFORE_SAVE, [$this->getReservations(), 'handleBeforeSaveOrder']);
+        Event::on(Order::class, Order::EVENT_AFTER_SAVE, [$this->getReservations(), 'handleAfterSaveOrder']);
         Event::on(Payments::class, Payments::EVENT_BEFORE_PROCESS_PAYMENT, [$this->getCodes(), 'handleBeforeProcessPayment']);
         Event::on(Payments::class, Payments::EVENT_BEFORE_PROCESS_PAYMENT, [$this->getReservations(), 'handleBeforeProcessPayment']);
         Event::on(Payments::class, Payments::EVENT_AFTER_PROCESS_PAYMENT, [$this->getReservations(), 'handleAfterProcessPayment']);

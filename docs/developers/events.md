@@ -291,6 +291,8 @@ The event that is triggered before a redemption is saved.
 
 Listeners can change `$event->redemption` before it’s validated and saved. `$event->isNew` tells you whether it’s a new redemption. The event can’t cancel the save.
 
+An existing redemption is saved again with a lower amount when a completed order is reduced and [its unused value is returned to the code](docs:feature-tour/redemptions).
+
 ```php
 use verbb\giftvoucher\events\RedemptionEvent;
 use verbb\giftvoucher\services\Redemptions;

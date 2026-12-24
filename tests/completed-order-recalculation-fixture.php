@@ -1,7 +1,8 @@
 <?php
 // Run against a development Craft application with Commerce and Gift Voucher installed.
 // Checks that recalculating a completed order keeps the voucher value it redeemed at checkout, after code storage
-// has been cleared, as the control panel's "Recalculate order" does.
+// has been cleared, as the control panel's "Recalculate order" does, and that saving a reduced order returns the value
+// it no longer uses to the code.
 $craftPath = getenv('GIFT_VOUCHER_TEST_CRAFT');
 $voucherId = (int)getenv('GIFT_VOUCHER_TEST_VOUCHER_ID');
 $purchasableId = (int)getenv('GIFT_VOUCHER_TEST_PURCHASABLE_ID');
@@ -14,15 +15,19 @@ require $craftPath . '/bootstrap.php';
 $app = require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
 
 use craft\commerce\Plugin as Commerce;
+use craft\commerce\adjusters\Tax;
 use craft\commerce\elements\Order;
 use craft\commerce\gateways\Dummy;
+use craft\commerce\models\OrderAdjustment;
 use craft\commerce\models\payments\DummyPaymentForm;
+use craft\commerce\services\OrderAdjustments;
 use craft\db\Query;
 use craft\helpers\Db;
 use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\elements\Code;
 use verbb\giftvoucher\records\Reservation;
 use verbb\giftvoucher\storage\Session;
+use yii\base\Event;
 
 function check(string $name, bool $condition): void
 {
@@ -65,6 +70,11 @@ foreach ($commerce->getGateways()->getAllGateways() as $candidate) {
 if (!$gateway) {
     throw new RuntimeException('The development site must have a Dummy gateway.');
 }
+
+// The site's own tax rates would change the totals checked below.
+Event::on(OrderAdjustments::class, OrderAdjustments::EVENT_REGISTER_ORDER_ADJUSTERS, static function($event): void {
+    $event->types = array_values(array_filter($event->types, static fn(string $type): bool => !is_a($type, Tax::class, true)));
+});
 
 // Keep fixtures, order completion, ledger writes, and queued jobs inside one rollback.
 $transaction = Craft::$app->getDb()->beginTransaction();
@@ -173,6 +183,124 @@ try {
     $cart = $newOrder([$cartCode], 100);
     $storage->keys = [];
     check('Incomplete cart without stored codes: no voucher adjustment', $voucherTotal($recalculate($cart)) === 0.0);
+
+    // Saving a reduced order returns the value it no longer uses. Previewing it above changed nothing.
+    $save = static function(Order $order): Order {
+        if (!Craft::$app->getElements()->saveElement($order)) {
+            throw new RuntimeException(json_encode($order->getErrors()));
+        }
+
+        return Order::find()->id($order->id)->one();
+    };
+    $redeemed = static fn(Order $order): float => (float)(new Query())->from('{{%giftvoucher_redemptions}}')->where(['orderId' => $order->id])->sum('amount');
+    $reserved = static fn(Order $order): float => (float)(new Query())->from('{{%giftvoucher_reservations}}')->where(['orderNumber' => $order->number])->sum('amount');
+    $ledger = static fn(Order $order, Code $code): array => [$voucherTotal($order), $redeemed($order), $reserved($order), $balance($code)];
+    $complete = static function(array $codes, float $price) use ($newOrder): Order {
+        $order = $newOrder($codes, $price);
+        $order->markAsComplete();
+
+        return Order::find()->id($order->id)->one();
+    };
+    // Add an amount the voucher doesn't cover, as staff can by editing an order's adjustments.
+    $addCharge = static function(Order $order, float $amount) use ($save): Order {
+        $charge = new OrderAdjustment(['type' => 'shipping', 'name' => 'Charge', 'description' => '', 'amount' => $amount, 'included' => false, 'sourceSnapshot' => []]);
+        $charge->setOrder($order);
+        $order->setRecalculationMode(Order::RECALCULATION_MODE_NONE);
+        $order->setAdjustments([...$order->getAdjustments(), $charge]);
+
+        return $save($order);
+    };
+
+    $code = $newCode(20);
+    $order = $complete([$code], 15.13);
+    check('Return: the code is debited at checkout', $ledger($order, $code) === [-15.13, 15.13, 15.13, 4.87]);
+    $recalculate($order, 7.57);
+    check('Return: recalculating without saving returns nothing', $ledger($order, $code) === [-15.13, 15.13, 15.13, 4.87]);
+    $order = $save($recalculate($order, 7.57));
+    check('Return: saving the reduced order returns the difference', $ledger($order, $code) === [-7.57, 7.57, 7.57, 12.43]);
+    $order = $save($recalculate($order, 7.57));
+    check('Return: saving it again returns nothing more', $ledger($order, $code) === [-7.57, 7.57, 7.57, 12.43]);
+    $order = $addCharge($order, 10);
+    $pay($order);
+    check('Return: a later payment is accepted without debiting the code', $order->getOutstandingBalance() === 0.0 && $balance($code) === 12.43 && $redeemed($order) === 7.57);
+    $order = $save($recalculate($order, 15.13));
+    check('Return: raising the order again does not debit the code', $ledger($order, $code) === [-7.57, 7.57, 7.57, 12.43]);
+    $order = $save($recalculate($order, 0));
+    check('Return: an order reduced to nothing returns everything', $ledger($order, $code) === [0.0, 0.0, 0.0, 20.0]);
+
+    // The second code only covers what the first leaves, so its value is returned first.
+    $firstCode = $newCode(10);
+    $secondCode = $newCode(10);
+    $order = $save($recalculate($complete([$firstCode, $secondCode], 18), 12));
+    check('Two codes: only the unused value is returned', $voucherTotal($order) === -12.0 && $balance($firstCode) === 0.0 && $balance($secondCode) === 8.0);
+
+    // A listener saving the order again partway through must not hide or repeat the change.
+    $code = $newCode(20);
+    $order = $complete([$code], 15);
+    $nested = false;
+    $resave = static function($event) use (&$nested): void {
+        if (!$nested) {
+            $nested = true;
+            Craft::$app->getElements()->saveElement($event->sender);
+        }
+    };
+
+    foreach ([Order::EVENT_BEFORE_SAVE, Order::EVENT_AFTER_SAVE] as $i => $eventName) {
+        $nested = false;
+        // Run ahead of the plugin's own handler.
+        Event::on(Order::class, $eventName, $resave, null, false);
+        $order = $save($recalculate($order, 10 - $i * 5));
+        Event::off(Order::class, $eventName, $resave);
+        check("Nested save ($eventName): the difference is returned once", $nested && $balance($code) === 10.0 + $i * 5);
+    }
+
+    // Orders reduced on 4.2.0 kept their full redemption.
+    $reduceWithoutReturn = static function(Order $order, float $amount): Order {
+        Db::update('{{%commerce_orderadjustments}}', ['amount' => $amount], ['orderId' => $order->id, 'type' => 'voucher']);
+
+        return Order::find()->id($order->id)->one();
+    };
+    $code = $newCode(20);
+    $order = $reduceWithoutReturn($complete([$code], 15), -5);
+    $order = $addCharge($order, 10);
+    check('Reduced earlier: an unrelated save returns nothing', $ledger($order, $code) === [-5.0, 15.0, 15.0, 5.0]);
+    $pay($order);
+    check('Reduced earlier: a later payment is accepted', $balance($code) === 5.0 && $redeemed($order) === 15.0);
+    $order = $save($recalculate($order, 5));
+    check('Reduced earlier: recalculating returns the difference', $ledger($order, $code) === [-5.0, 5.0, 5.0, 15.0]);
+
+    // Recalculating before 4.2.0 dropped the voucher from the order altogether.
+    $code = $newCode(20);
+    $order = $complete([$code], 15);
+    Db::delete('{{%commerce_orderadjustments}}', ['orderId' => $order->id, 'type' => 'voucher']);
+    $order = Order::find()->id($order->id)->one();
+    $order->message = 'Unrelated change';
+    $order = $save($order);
+    check('Dropped voucher: an unrelated save returns nothing', $ledger($order, $code) === [0.0, 15.0, 15.0, 5.0]);
+    $order = $save($recalculate($order));
+    check('Dropped voucher: recalculating restores it without returning value', $ledger($order, $code) === [-15.0, 15.0, 15.0, 5.0]);
+
+    // A code swapped in after completion is never debited, so the original's value must stay redeemed.
+    $otherCode = $newCode(20);
+    $storage->keys = [$otherCode->codeKey];
+    $order = $save($recalculate($order));
+    $storage->keys = [];
+    check('Swapped code: the original value is not returned', $balance($code) === 5.0 && $balance($otherCode) === 20.0 && $redeemed($order) === 15.0);
+
+    // Orders redeemed before 4.0.20 can have several redemptions sharing one reservation.
+    $code = $newCode(20);
+    $order = $complete([$code], 15);
+    Db::update('{{%giftvoucher_redemptions}}', ['amount' => 5], ['orderId' => $order->id]);
+    Db::insert('{{%giftvoucher_redemptions}}', ['codeId' => $code->id, 'orderId' => $order->id, 'amount' => 10]);
+    $order = $save($recalculate($order, 7));
+    check('Several redemptions: together they match the order', $ledger($order, $code) === [-7.0, 7.0, 7.0, 13.0]);
+
+    // If the redemption can't be updated, nothing is returned and the order still saves.
+    $code = $newCode(20);
+    $order = $complete([$code], 15);
+    Db::delete('{{%giftvoucher_redemptions}}', ['orderId' => $order->id]);
+    $order = $save($recalculate($order, 5));
+    check('Missing redemption: the order saves and the code is unchanged', $voucherTotal($order) === -5.0 && $balance($code) === 5.0 && $reserved($order) === 15.0);
 } finally {
     $plugin->set('codeStorage', $originalStorage);
     $transaction->rollBack();

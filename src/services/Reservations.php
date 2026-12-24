@@ -11,19 +11,23 @@ use Craft;
 use craft\base\Component;
 use craft\db\Query;
 use craft\db\Table;
+use craft\events\ModelEvent;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Db;
 
 use yii\base\Event;
+use yii\db\Exception as DbException;
 use yii\db\Expression;
 use yii\db\Transaction;
 
 use DateTime;
 use RuntimeException;
 use Throwable;
+use WeakMap;
 
 use craft\commerce\Plugin as Commerce;
 use craft\commerce\base\RequestResponseInterface;
+use craft\commerce\db\Table as CommerceTable;
 use craft\commerce\elements\Order;
 use craft\commerce\events\ProcessPaymentEvent;
 use craft\commerce\events\TransactionEvent;
@@ -39,6 +43,12 @@ class Reservations extends Component
     public const STATUS_REVIEW = 'review';
     public const STATUS_SPENT = 'spent';
     public const STATUS_RELEASED = 'released';
+
+
+    // Properties
+    // =========================================================================
+
+    private ?WeakMap $_savedVoucherAmounts = null;
 
 
     // Public Methods
@@ -177,8 +187,9 @@ class Reservations extends Component
                 ]);
 
                 if ($existingReservation?->status === self::STATUS_SPENT) {
-                    if (!$this->_amountsMatch((float)$existingReservation->amount, $adjustment['amount'])) {
-                        throw new RuntimeException('A completed gift voucher redemption no longer matches its saved discount.');
+                    // An order reduced since it completed uses less than it redeemed, which the code has already covered.
+                    if (!$this->_hasEnoughBalance((float)$existingReservation->amount, $adjustment['amount'])) {
+                        throw new RuntimeException('A completed gift voucher redemption no longer covers its saved discount.');
                     }
 
                     continue;
@@ -258,7 +269,7 @@ class Reservations extends Component
                         ->where(['reservationId' => $reservation->id])
                         ->exists();
 
-                    if ($redemptionExists && $this->_amountsMatch((float)$reservation->amount, $adjustment['amount'])) {
+                    if ($redemptionExists && $this->_hasEnoughBalance((float)$reservation->amount, $adjustment['amount'])) {
                         continue;
                     }
                 }
@@ -300,6 +311,77 @@ class Reservations extends Component
                 $reservation->message = null;
                 $reservation->dateResolved = Db::prepareDateForDb(new DateTime());
                 $reservation->save(false);
+            }
+
+            $transaction->commit();
+        } catch (Throwable $e) {
+            $transaction->rollBack();
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Returns redeemed value a completed order no longer uses, such as after lowering a line item's quantity and
+     * recalculating. Value is only ever returned. If the order goes back up, the code isn't debited again, as its
+     * balance may have been spent elsewhere since.
+     */
+    public function returnUnusedValue(Order $order): void
+    {
+        $reservations = Reservation::find()
+            ->where(['orderNumber' => $order->number])
+            ->andWhere(['not', ['status' => self::STATUS_RELEASED]])
+            ->orderBy(['codeId' => SORT_ASC])
+            ->indexBy('codeId')
+            ->all();
+
+        if (!$reservations) {
+            return;
+        }
+
+        // Use what was saved, as Commerce keeps newer adjustments from another request over the ones on a stale order.
+        $adjustments = $this->_getVoucherAdjustments($order, Commerce::getInstance()->getOrderAdjustments()->getAllOrderAdjustmentsByOrderId($order->id));
+
+        // A code swapped in after completion is never debited, so returning the original's value would give it away.
+        if (array_diff_key($adjustments, $reservations)) {
+            return;
+        }
+
+        $db = Craft::$app->getDb();
+        $transaction = $db->beginTransaction(Transaction::READ_COMMITTED);
+
+        try {
+            foreach ($reservations as $codeId => $reservation) {
+                $redeemedAmount = (float)$reservation->amount;
+                $usedAmount = $adjustments[$codeId]['amount'] ?? 0.0;
+                $unusedAmount = round($redeemedAmount - $usedAmount, 2);
+
+                if ($reservation->status !== self::STATUS_SPENT || $unusedAmount <= 0) {
+                    continue;
+                }
+
+                $this->_lockCode((int)$codeId);
+
+                // Saving an order already has a transaction open, so a read here can miss what another save has just
+                // returned. An update always sees it, so only continue if the redeemed amount hasn't changed.
+                $updated = Reservation::updateAll(['amount' => $usedAmount], [
+                    'id' => $reservation->id,
+                    'status' => self::STATUS_SPENT,
+                    'amount' => $reservation->amount,
+                ]);
+
+                if (!$updated) {
+                    continue;
+                }
+
+                $this->_updateCodeBalance((int)$codeId, $unusedAmount);
+                $this->_reduceRedemptions((int)$codeId, $order, $unusedAmount);
+
+                GiftVoucher::info('Returned {amount} to gift voucher code {codeId} from order {orderId}.', [
+                    'amount' => $unusedAmount,
+                    'codeId' => $codeId,
+                    'orderId' => $order->id,
+                ]);
             }
 
             $transaction->commit();
@@ -402,15 +484,108 @@ class Reservations extends Component
         $this->reserveOrder($order);
     }
 
+    public function handleBeforeSaveOrder(ModelEvent $event): void
+    {
+        /** @var Order $order */
+        $order = $event->sender;
+
+        if (!$order->id || !$order->isCompleted) {
+            return;
+        }
+
+        $this->_savedVoucherAmounts ??= new WeakMap();
+
+        // An event listener can save the same order again partway through, which mustn't replace the original amounts.
+        if (!isset($this->_savedVoucherAmounts[$order])) {
+            $this->_savedVoucherAmounts[$order] = $this->_getSavedVoucherAmounts($order);
+        }
+    }
+
+    public function handleAfterSaveOrder(ModelEvent $event): void
+    {
+        /** @var Order $order */
+        $order = $event->sender;
+        $previousAmounts = $this->_savedVoucherAmounts[$order] ?? null;
+
+        if ($previousAmounts === null) {
+            return;
+        }
+
+        $this->_savedVoucherAmounts[$order] = $this->_getSavedVoucherAmounts($order);
+
+        // Only act when this save replaced the vouchers. Recalculating before 4.2.0 dropped them from the order, and an
+        // unrelated change to one of those orders (such as its status) shouldn't return everything it redeemed.
+        if ($this->_savedVoucherAmounts[$order] === $previousAmounts) {
+            return;
+        }
+
+        try {
+            $this->returnUnusedValue($order);
+        } catch (DbException $e) {
+            // A deadlock ends the transaction the order is being saved in, so the save can't continue.
+            throw $e;
+        } catch (Throwable $e) {
+            GiftVoucher::error('Unable to return unused gift voucher value for order {id}: {message}', [
+                'id' => $order->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
 
     // Private Methods
     // =========================================================================
 
-    private function _getVoucherAdjustments(Order $order): array
+    private function _getSavedVoucherAmounts(Order $order): array
+    {
+        // Recalculating always creates new adjustments, so their IDs change even when the amounts don't.
+        return (new Query())
+            ->select(['id', 'amount'])
+            ->from(CommerceTable::ORDERADJUSTMENTS)
+            ->where(['orderId' => $order->id, 'type' => GiftVoucherAdjuster::ADJUSTMENT_TYPE])
+            ->orderBy(['id' => SORT_ASC])
+            ->pairs();
+    }
+
+    private function _reduceRedemptions(int $codeId, Order $order, float $amount): void
+    {
+        $redemptionsService = GiftVoucher::$plugin->getRedemptions();
+
+        // Orders from before 4.0.20 can have several redemptions for one code, sharing a single reservation.
+        $redemptionIds = (new Query())
+            ->select(['id'])
+            ->from('{{%giftvoucher_redemptions}}')
+            ->where(['codeId' => $codeId, 'orderId' => $order->id])
+            ->orderBy(['id' => SORT_ASC])
+            ->column();
+
+        foreach ($redemptionIds as $redemptionId) {
+            $redemption = $redemptionsService->getRedemptionById((int)$redemptionId);
+            $reduction = min($amount, (float)$redemption->amount);
+
+            if ($reduction <= 0) {
+                continue;
+            }
+
+            $redemption->amount = round($redemption->amount - $reduction, 2);
+
+            if (!$redemptionsService->saveRedemption($redemption)) {
+                throw new RuntimeException('Unable to update the gift voucher redemption.');
+            }
+
+            $amount = round($amount - $reduction, 2);
+        }
+
+        if ($amount > 0) {
+            throw new RuntimeException('The gift voucher redemptions for this order don’t cover the value being returned.');
+        }
+    }
+
+    private function _getVoucherAdjustments(Order $order, ?array $orderAdjustments = null): array
     {
         $adjustments = [];
 
-        foreach ($order->getAdjustments() as $adjustment) {
+        foreach ($orderAdjustments ?? $order->getAdjustments() as $adjustment) {
             if ($adjustment->type !== GiftVoucherAdjuster::ADJUSTMENT_TYPE) {
                 continue;
             }
