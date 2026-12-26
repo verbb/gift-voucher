@@ -23,10 +23,12 @@ use craft\helpers\Html;
 use craft\helpers\Localization;
 use craft\helpers\UrlHelper;
 use craft\models\FieldLayout;
+use craft\services\ElementSources;
 use craft\validators\DateTimeValidator;
 
 use craft\commerce\Plugin as Commerce;
 use craft\commerce\base\Purchasable;
+use craft\commerce\elements\Order;
 use craft\commerce\helpers\Currency;
 use craft\commerce\models\LineItem;
 use craft\commerce\models\ShippingCategory;
@@ -34,6 +36,7 @@ use craft\commerce\models\TaxCategory;
 
 use yii\base\Exception;
 use yii\base\InvalidConfigException;
+use yii\validators\Validator;
 
 use DateTime;
 
@@ -126,7 +129,7 @@ class Voucher extends Purchasable
         $sources[] = ['heading' => Craft::t('gift-voucher', 'Voucher Types')];
 
         foreach ($voucherTypes as $voucherType) {
-            $key = 'voucherType:' . $voucherType->id;
+            $key = 'voucherType:' . $voucherType->uid;
             $canEditVouchers = Craft::$app->getUser()->checkPermission('giftVoucher-manageVoucherType:' . $voucherType->uid);
 
             $sources[$key] = [
@@ -134,6 +137,8 @@ class Voucher extends Purchasable
                 'label' => $voucherType->name,
                 'data' => [
                     'handle' => $voucherType->handle,
+                    // Sources used to be keyed by ID, and the browser may have index settings saved under that key
+                    'legacy-key' => 'voucherType:' . $voucherType->id,
                     'editable' => $canEditVouchers,
                 ],
                 'criteria' => ['typeId' => $voucherType->id, 'editable' => $editable],
@@ -141,6 +146,22 @@ class Voucher extends Purchasable
         }
 
         return $sources;
+    }
+
+    public static function findSource(string $sourceKey, ?string $context): ?array
+    {
+        // Craft only asks for keys it can't match itself. Field settings, links and custom code can still have an old one.
+        $currentKey = GiftVoucher::$plugin->getVoucherTypes()->getCurrentSourceKey($sourceKey);
+
+        if ($currentKey) {
+            foreach (static::sources($context ?? ElementSources::CONTEXT_INDEX) as $source) {
+                if (($source['key'] ?? null) === $currentKey) {
+                    return $source;
+                }
+            }
+        }
+
+        return parent::findSource($sourceKey, $context);
     }
 
     public static function eagerLoadingMap(array $sourceElements, string $handle): array|null|false
@@ -418,7 +439,7 @@ class Voucher extends Purchasable
 
     public function getPdfUrl(LineItem $lineItem, mixed $option = null): string
     {
-        return GiftVoucher::$plugin->getPdf()->getPdfUrl($lineItem->order, $lineItem);
+        return GiftVoucher::$plugin->getPdf()->getPdfUrl($lineItem->order, $lineItem, $option);
     }
 
     public function getCodes(LineItem $lineItem)
@@ -506,8 +527,19 @@ class Voucher extends Purchasable
     public function getShippingCategory(): ShippingCategory
     {
         if ($this->shippingCategoryId) {
-            if ($category = Commerce::getInstance()->getShippingCategories()->getShippingCategoryById($this->shippingCategoryId, $this->getStoreId())) {
+            $shippingCategories = Commerce::getInstance()->getShippingCategories();
+
+            if ($category = $shippingCategories->getShippingCategoryById($this->shippingCategoryId, $this->getStoreId())) {
                 return $category;
+            }
+
+            // Vouchers save one category for every store, so other stores use their own category with the same handle.
+            foreach (Commerce::getInstance()->getStores()->getAllStores() as $store) {
+                $savedCategory = $shippingCategories->getShippingCategoryById($this->shippingCategoryId, $store->id);
+
+                if ($savedCategory && ($category = $shippingCategories->getShippingCategoryByHandle($savedCategory->handle, $this->getStoreId()))) {
+                    return $category;
+                }
             }
         }
 
@@ -582,6 +614,11 @@ class Voucher extends Purchasable
 
     public function beforeSave(bool $isNew): bool
     {
+        // A copy can't be sold until staff give it a SKU of its own. Craft disables its other sites to match.
+        if ($isNew && $this->duplicateOf && $this->sku === $this->duplicateOf->sku) {
+            $this->enabled = false;
+        }
+
         if ($this->enabled && !$this->postDate) {
             // Default the post date to the current date/time, in the site's time zone. Craft's time field shows a date's own hours, so a UTC date would come back wrong if this save is refused.
             $this->postDate = DateTimeHelper::now();
@@ -626,11 +663,28 @@ class Voucher extends Purchasable
             }
         }
 
-        $voucherRecord->sku = $this->sku;
+        $sku = $this->sku;
+
+        // Every site shares one SKU, which the first site's save has already stored
+        if (!$this->propagating) {
+            $voucherRecord->sku = $sku;
+        }
 
         $voucherRecord->save(false);
 
         parent::afterSave($isNew);
+
+        // Commerce has now given a copy a temporary SKU
+        if ($this->duplicateOf && !$this->propagating) {
+            if ($sku === $this->duplicateOf->sku) {
+                // Store the same one here, or the next save would give Commerce the original's SKU and stop the original from being saved
+                $voucherRecord->sku = $this->sku;
+                $voucherRecord->save(false);
+            } else {
+                // Custom code gave the copy its own SKU, so keep that for the next save
+                $this->sku = $sku;
+            }
+        }
     }
 
     public function afterRestore(): void
@@ -769,6 +823,23 @@ class Voucher extends Purchasable
         $rules[] = [['sku'], 'string'];
         $rules[] = [['postDate', 'expiryDate'], DateTimeValidator::class];
 
+        // Commerce only checks for a taken SKU when a purchasable is enabled. A copy is disabled when it's given its first SKU, so check that one too.
+        foreach ($rules as $rule) {
+            if ($rule[0] === ['sku'] && isset($rule['targetClass'])) {
+                $rules[] = array_merge($rule, [
+                    'on' => self::SCENARIO_DEFAULT,
+                    'when' => fn(): bool => $this->_isCopyWithoutSku(),
+                ]);
+            }
+        }
+
+        // A voucher enabled for another site only is saved in the default scenario
+        $rules[] = [['sku'], function(string $attribute): void {
+            if ($this->enabled && $this->getSkuAsText() === '' && $this->_isCopyWithoutSku()) {
+                $this->addError($attribute, Craft::t('gift-voucher', 'Enter a SKU on the voucher’s edit page before enabling it.'));
+            }
+        }, 'on' => [self::SCENARIO_DEFAULT, self::SCENARIO_LIVE]];
+
         return $rules;
     }
 
@@ -785,6 +856,47 @@ class Voucher extends Purchasable
     public function getIsPromotable(): bool
     {
         return $this->promotable;
+    }
+
+    public function getLineItemRules(LineItem $lineItem): array
+    {
+        $rules = parent::getLineItemRules($lineItem);
+
+        // Codes for a completed order were generated at checkout, so its amounts can't be corrected here
+        if (!$this->customAmount || $lineItem->getOrder()?->isCompleted) {
+            return $rules;
+        }
+
+        $rules[] = ['options', function($attribute, $params, Validator $validator) use ($lineItem): void {
+            $amount = $lineItem->getOptions()['amount'] ?? null;
+
+            if (is_string($amount)) {
+                $amount = trim($amount);
+            }
+
+            // `populateLineItem()` ignores an amount it can't read, which would sell the voucher at its own price, usually 0
+            if ($amount && !is_numeric($amount)) {
+                $validator->addError($lineItem, $attribute, Craft::t('gift-voucher', 'Enter the voucher amount as a number, such as 12.50.'));
+
+                return;
+            }
+
+            $order = $lineItem->getOrder();
+
+            // Staff may still have to complete an order the customer has paid for
+            if ($order && ($order->getTotalPaid() > 0 || $order->getTotalAuthorized() > 0)) {
+                return;
+            }
+
+            $price = $this->_getUpdatedLineItemPrice($lineItem);
+
+            // Any other amount is allowed, as long as the voucher's own price or the site's code makes it worth something
+            if ($price !== null && $price <= 0) {
+                $validator->addError($lineItem, $attribute, Craft::t('gift-voucher', 'Enter a voucher amount of more than 0.'));
+            }
+        }, 'skipOnEmpty' => false];
+
+        return $rules;
     }
 
     public function populateLineItem(LineItem $lineItem): void
@@ -911,6 +1023,51 @@ class Voucher extends Purchasable
     private function _hasGeneratedSku(): bool
     {
         return $this->_generatedSku !== null && $this->sku === $this->_generatedSku;
+    }
+
+    /**
+     * Whether the saved voucher is a copy that hasn't been given a SKU, which is disabled and has Commerce's temporary one.
+     * Vouchers could go on sale with a temporary SKU before copies were disabled, and those have to keep saving.
+     */
+    private function _isCopyWithoutSku(): bool
+    {
+        if (!$this->id) {
+            return false;
+        }
+
+        $sku = (new Query())
+            ->select(['vouchers.sku'])
+            ->from(['vouchers' => '{{%giftvoucher_vouchers}}'])
+            ->innerJoin(['elements' => '{{%elements}}'], '[[elements.id]] = [[vouchers.id]]')
+            ->where(['vouchers.id' => $this->id, 'elements.enabled' => false])
+            ->scalar();
+
+        return $sku && \craft\commerce\helpers\Purchasable::isTempSku($sku);
+    }
+
+    /**
+     * Commerce validates a cart before it updates the prices in it, so a line item can still have the price from before its amount was changed.
+     * Returns the price it's about to get, or null if only the site's own code knows it.
+     */
+    private function _getUpdatedLineItemPrice(LineItem $lineItem): ?float
+    {
+        $order = $lineItem->getOrder();
+
+        // Prices aren't updated in the other modes, such as when a site sets its own
+        if ($order?->getRecalculationMode() !== Order::RECALCULATION_MODE_ALL) {
+            return $lineItem->getPrice();
+        }
+
+        // A site can set prices in these events, which only run while Commerce recalculates the order
+        if ($order->hasEventHandlers(Order::EVENT_BEFORE_LINE_ITEMS_REFRESHED) || $order->hasEventHandlers(Order::EVENT_AFTER_LINE_ITEMS_REFRESHED)) {
+            return null;
+        }
+
+        // Use a copy, so the cart isn't changed
+        $copy = clone $lineItem;
+        $copy->refresh();
+
+        return $copy->getPrice();
     }
 
     /**

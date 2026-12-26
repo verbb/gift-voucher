@@ -2,9 +2,11 @@
 namespace verbb\giftvoucher\migrations;
 
 use verbb\giftvoucher\elements\Code;
+use verbb\giftvoucher\elements\Voucher;
 
 use Craft;
 use craft\db\Migration;
+use craft\db\Table;
 use craft\helpers\Db;
 use craft\records\FieldLayout;
 
@@ -32,6 +34,8 @@ class Install extends Migration
 
     public function safeDown(): bool
     {
+        // Do this first. Dropping a table commits the transaction on MySQL, so a failed delete couldn't be rolled back after it.
+        $this->deleteElements();
         $this->dropProjectConfig();
         $this->dropForeignKeys();
         $this->dropTables();
@@ -179,6 +183,13 @@ class Install extends Migration
 
         $this->addForeignKey(null, '{{%giftvoucher_vouchertypes_sites}}', ['siteId'], '{{%sites}}', ['id'], 'CASCADE', 'CASCADE');
         $this->addForeignKey(null, '{{%giftvoucher_vouchertypes_sites}}', ['voucherTypeId'], '{{%giftvoucher_vouchertypes}}', ['id'], 'CASCADE');
+    }
+
+    public function deleteElements(): void
+    {
+        // Includes trashed elements. Commerce's purchasable rows go with them, while line items on orders keep their details and only lose the link.
+        $this->delete(Table::ELEMENTS, ['type' => Code::class]);
+        $this->delete(Table::ELEMENTS, ['type' => Voucher::class]);
     }
 
     public function dropTables(): void

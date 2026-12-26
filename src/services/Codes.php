@@ -57,6 +57,7 @@ class Codes extends Component
 
     private array $_usedCodeKeys = [];
     private int $_repeatedCodeKeys = 0;
+    private ?FieldLayout $_invalidFieldLayout = null;
 
 
     // Public Methods
@@ -431,9 +432,9 @@ class Codes extends Component
             return false;
         }
 
-        // The adjuster ignores a code whose voucher is deleted or trashed, so reject it here
-        // rather than add it to the cart without a discount.
-        if (!$code->getVoucher()) {
+        // The adjuster ignores a code whose voucher is deleted or trashed, or isn't on the current site or in the order's
+        // store, so reject it here rather than add it to the cart without a discount.
+        if (!$this->canUseCode($code, $order)) {
             $error = Craft::t('gift-voucher', 'Voucher code is not valid');
 
             return false;
@@ -458,6 +459,28 @@ class Codes extends Component
         return true;
     }
 
+    /**
+     * Whether a code's voucher exists, and is on the current site or a site of the order's store. The sites of a store
+     * share a cart, so a code has to work on all of them even when its voucher type is only enabled for some.
+     */
+    public function canUseCode(Code $code, ?Order $order = null): bool
+    {
+        $voucher = $code->getVoucher();
+
+        if (!$voucher) {
+            return false;
+        }
+
+        if ($voucher->siteId === Craft::$app->getSites()->getCurrentSite()->id) {
+            return true;
+        }
+
+        $store = $order?->getStore() ?? Commerce::getInstance()->getStores()->getCurrentStore();
+        $siteIds = $store->getSites()->filter()->pluck('id')->all();
+
+        return $siteIds && Voucher::find()->id($voucher->id)->siteId($siteIds)->unique()->status(null)->exists();
+    }
+
     public function handleChangedFieldLayout(ConfigEvent $event): void
     {
         $data = $event->newValue;
@@ -477,7 +500,10 @@ class Codes extends Component
         $layout->id = $fieldsService->getLayoutByType(Code::class)->id;
         $layout->type = Code::class;
         $layout->uid = key($data);
-        $fieldsService->saveLayout($layout);
+
+        // Save it even when it's invalid, so the site always matches the project config. The control panel checks a layout
+        // before it gets here.
+        $fieldsService->saveLayout($layout, false);
     }
 
     public function pruneDeletedField($event): void
@@ -503,6 +529,38 @@ class Codes extends Component
     public function handleDeletedFieldLayout(ConfigEvent $event): void
     {
         Craft::$app->getFields()->deleteLayoutsByType(Code::class);
+    }
+
+    /**
+     * Whether the code field layout posted with the plugin's settings can be saved. This runs before the settings save,
+     * because `saveFieldLayout()` runs after them, when it's too late to refuse.
+     */
+    public function validateFieldLayout(): bool
+    {
+        if (Craft::$app->getRequest()->getBodyParam('settings.fieldLayout') === null) {
+            return true;
+        }
+
+        $fieldLayout = Craft::$app->getFields()->assembleLayoutFromPost('settings');
+
+        // Before 5.8, Craft only looks for matching handles when some are reserved. It never lets a field use this one.
+        $fieldLayout->reservedFieldHandles = ['id'];
+
+        if ($fieldLayout->validate()) {
+            return true;
+        }
+
+        $this->_invalidFieldLayout = $fieldLayout;
+
+        return false;
+    }
+
+    /**
+     * The code field layout that couldn't be saved in this request, so the settings page can show it with its errors.
+     */
+    public function getInvalidFieldLayout(): ?FieldLayout
+    {
+        return $this->_invalidFieldLayout;
     }
 
     public function saveFieldLayout(): void

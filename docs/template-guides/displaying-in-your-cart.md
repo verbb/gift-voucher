@@ -47,8 +47,8 @@ The above shows a very simplified output of your cart items. To add special hand
                 {# Maybe output the custom message we added to the voucher #}
                 To: {{ item.options.to ?? '' }}
 
-                {# Or, check if they added a custom price #}
-                Price: {{ item.options.amount ?? item.price ?? '0' }}<br>
+                {# The price already includes a custom amount, if they entered one #}
+                Price: {{ item.price | commerceCurrency(cart.currency) }}<br>
             {% endif %}
         </td>
     </tr>
@@ -76,7 +76,7 @@ For example, let's say we want to allow users to modify the "To" line item optio
 {% endfor %}
 ```
 
-This form would remove every other option, including `amount`. The easiest method is to include them all again as `hidden` inputs.
+This form would remove every other option, including `amount`. A custom amount voucher would then be worth 0, so the whole update is refused. The easiest method is to include them all again as `hidden` inputs.
 
 ```twig
 {% for item in cart.lineItems %}

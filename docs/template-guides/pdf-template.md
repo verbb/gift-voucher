@@ -30,6 +30,8 @@ The URL for a line item will look something like this. The URL for the whole ord
 
 This URL will be using the template you have defined under the Gift Voucher plugin settings.
 
+On a multi-site install, the link names the order's site. The template renders as if it were on that site, so `currentSite`, globals and the voucher's content all come from there.
+
 ### Additional Parameters
 You may find the additional parameters useful, especially during testing and development of these templates. Add one of these to the end of the URL above.
 

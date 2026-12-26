@@ -27,7 +27,7 @@
     "require": {
         "php": "^8.2",
         "craftcms/cms": "^5.2.0",
-        "craftcms/commerce": "^5.1.0",
+        "craftcms/commerce": "^5.2.9",
         "dompdf/dompdf": "^2.0.4 || ^3.0",
         "verbb/base": "^3.0.20"
     },

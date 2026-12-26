@@ -1,7 +1,7 @@
 <?php
 // Run against a development Craft application with Commerce and Gift Voucher installed, and a working cache.
 // Checks that the control panel's list of codes and cached templates show a code's new balance once an order has redeemed it,
-// or had value returned to it.
+// or had value returned to it, and that both count as updating the code.
 // It has to commit, so it isn't rolled back. It permanently deletes the code and orders it creates, even if it stops part way.
 $craftPath = getenv('GIFT_VOUCHER_TEST_CRAFT');
 $voucherId = (int)getenv('GIFT_VOUCHER_TEST_VOUCHER_ID');
@@ -19,6 +19,7 @@ use craft\commerce\Plugin as Commerce;
 use craft\commerce\elements\Order;
 use craft\commerce\models\OrderAdjustment;
 use craft\db\Query;
+use craft\db\Table;
 use craft\helpers\Db;
 use craft\services\Elements;
 use verbb\giftvoucher\GiftVoucher;
@@ -110,16 +111,28 @@ try {
         return array_map(static fn(array $codes): ?float => array_column($codes, 'currentAmount', 'id')[$code->id] ?? null, [$list->all(), $lookup->all()]);
     };
 
+    // Make it a code that was last updated a month ago, then look for it with the documented query.
+    $age = static fn(): int => Db::update(Table::ELEMENTS, ['dateUpdated' => Db::prepareDateForDb(new DateTime('-30 days'))], ['id' => $code->id], [], false);
+    $lastWeek = (new DateTime('1 week ago'))->format(DateTime::ATOM);
+    $isUpdated = static fn(): bool => Code::find()->id($code->id)->status(null)->dateUpdated(">= {$lastWeek}")->exists();
+
     $order = $newOrder(20);
+    $age();
     check('The list and lookup start with the full balance', $cached() === [50.0, 50.0]);
+    $reservations->reserveOrder($order);
+    check('Held: the code isn’t updated', !$isUpdated());
     $reservations->redeemOrder($order);
+    check('Redeemed: the code is updated', $isUpdated());
     check('Redeemed: the list and lookup have the new balance', $balance() === 30.0 && $cached() === [30.0, 30.0]);
 
     // Craft saves the order in a transaction, so the value is returned in one inside it. This one is around both.
+    $age();
     $transaction = $db->beginTransaction();
     $useCode($order, 5);
+    check('Reduced order: the code isn’t updated until everything is committed', !$isUpdated());
     check('Reduced order: the caches are kept until everything is committed', $balance() === 45.0 && $cached() === [30.0, 30.0]);
     $transaction->commit();
+    check('Reduced order: the code is updated', $isUpdated());
     check('Reduced order: the list and lookup have the returned value', $cached() === [45.0, 45.0]);
 
     $order = $newOrder(10);

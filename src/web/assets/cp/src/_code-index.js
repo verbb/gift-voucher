@@ -1,3 +1,5 @@
+import VoucherTypeSourceIndex from './_voucher-type-source-index.js';
+
 (function($){
 
 if (typeof Craft.GiftVoucher === 'undefined') {
@@ -9,7 +11,7 @@ var elementTypeClass = 'verbb\\giftvoucher\\elements\\Code';
 /**
  * Product index class
  */
-Craft.GiftVoucher.CodeIndex = Craft.BaseElementIndex.extend({
+Craft.GiftVoucher.CodeIndex = VoucherTypeSourceIndex.extend({
 
     afterInit: function() {
         var href = 'href="' + Craft.getUrl('gift-voucher/codes/new') + '"',

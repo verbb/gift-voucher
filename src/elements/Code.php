@@ -21,6 +21,7 @@ use craft\helpers\DateTimeHelper;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
 use craft\models\FieldLayout;
+use craft\services\ElementSources;
 use craft\validators\DateTimeValidator;
 
 use craft\commerce\Plugin as Commerce;
@@ -28,8 +29,10 @@ use craft\commerce\elements\Order;
 use craft\commerce\models\LineItem;
 use craft\elements\conditions\ElementConditionInterface;
 use yii\base\InvalidConfigException;
+use yii\db\Expression;
 
 use DateTime;
+use Throwable;
 
 class Code extends Element
 {
@@ -78,19 +81,37 @@ class Code extends Element
         $sources[] = ['heading' => Craft::t('gift-voucher', 'Voucher Types')];
 
         foreach ($voucherTypes as $voucherType) {
-            $key = 'voucherType:' . $voucherType->id;
+            $key = 'voucherType:' . $voucherType->uid;
 
             $sources[] = [
                 'key' => $key,
                 'label' => $voucherType->name,
                 'data' => [
                     'handle' => $voucherType->handle,
+                    // Sources used to be keyed by ID, and the browser may have index settings saved under that key
+                    'legacy-key' => 'voucherType:' . $voucherType->id,
                 ],
                 'criteria' => ['typeId' => $voucherType->id],
             ];
         }
 
         return $sources;
+    }
+
+    public static function findSource(string $sourceKey, ?string $context): ?array
+    {
+        // Craft only asks for keys it can't match itself. Field settings, links and custom code can still have an old one.
+        $currentKey = GiftVoucher::$plugin->getVoucherTypes()->getCurrentSourceKey($sourceKey);
+
+        if ($currentKey) {
+            foreach (static::sources($context ?? ElementSources::CONTEXT_INDEX) as $source) {
+                if (($source['key'] ?? null) === $currentKey) {
+                    return $source;
+                }
+            }
+        }
+
+        return parent::findSource($sourceKey, $context);
     }
 
     public static function eagerLoadingMap(array $sourceElements, string $handle): array|null|false
@@ -235,10 +256,21 @@ class Code extends Element
     private ?Voucher $_voucher = null;
     private ?Order $_order = null;
     private ?LineItem $_lineItem = null;
+    private ?float $_savedAmount = null;
 
 
     // Public Methods
     // =========================================================================
+
+    public function init(): void
+    {
+        parent::init();
+
+        // Remember the balance a stored code was loaded with, so saving it can tell whether the amount was changed
+        if ($this->id) {
+            $this->_savedAmount = $this->currentAmount;
+        }
+    }
 
     public function __toString(): string
     {
@@ -327,8 +359,15 @@ class Code extends Element
         }
 
         if ($this->voucherId) {
-            // find disabled vouchers as well, this is only for the CP
-            $this->_voucher = Voucher::find()->id($this->voucherId)->status(null)->one();
+            // Codes work on every site and their voucher might not be on the current one, so fall back to the other sites of
+            // the current store, then to any site.
+            $siteIds = [
+                Craft::$app->getSites()->getCurrentSite()->id,
+                ...Commerce::getInstance()->getStores()->getCurrentStore()->getSites()->filter()->pluck('id')->all(),
+            ];
+
+            // Find disabled vouchers as well, for the control panel
+            $this->_voucher = Voucher::find()->id($this->voucherId)->site('*')->unique()->preferSites($siteIds)->status(null)->one();
 
             return $this->_voucher;
         }
@@ -440,7 +479,8 @@ class Code extends Element
             return false;
         }
 
-        if (!$isNew && $this->id && $this->currentAmount < $this->getHeldAmount()) {
+        // Saving an unchanged amount leaves the balance alone, so there's nothing to check
+        if (!$isNew && $this->id && $this->_getAmountChange() !== 0.0 && $this->_getNewAmount() < $this->getHeldAmount()) {
             $this->addError('currentAmount', Craft::t('gift-voucher', 'The current amount cannot be lower than the value held by active checkouts.'));
 
             return false;
@@ -497,7 +537,17 @@ class Code extends Element
         }
 
         $codeRecord->originalAmount = $this->originalAmount;
-        $codeRecord->currentAmount = $this->currentAmount;
+
+        $amountChange = $isNew ? null : $this->_getAmountChange();
+
+        // Orders change the balance with their own updates, so a code loaded earlier can hold an old one. Only write an
+        // amount that was changed, and apply the difference in the database so a redemption in between still counts.
+        if ($amountChange === null) {
+            $codeRecord->currentAmount = $this->currentAmount;
+        } elseif ($amountChange) {
+            $codeRecord->currentAmount = new Expression('GREATEST(0, [[currentAmount]] + :amountChange)', [':amountChange' => $amountChange]);
+        }
+
         $codeRecord->expiryDate = $this->expiryDate;
 
         $defaultExpiry = GiftVoucher::$plugin->getSettings()->expiry;
@@ -516,7 +566,23 @@ class Code extends Element
 
         $codeRecord->save(false);
 
-        parent::afterSave($isNew);
+        // The stored balance can differ from the one this code was loaded with, so read back what was saved
+        if ($amountChange) {
+            $codeRecord->refresh();
+        }
+
+        $previousAmounts = [$this->currentAmount, $this->_savedAmount];
+        $this->currentAmount = (float)$codeRecord->currentAmount;
+        $this->_savedAmount = $this->currentAmount;
+
+        try {
+            parent::afterSave($isNew);
+        } catch (Throwable $e) {
+            // Craft rolls the save back, so saving this code again has to apply the same change
+            [$this->currentAmount, $this->_savedAmount] = $previousAmounts;
+
+            throw $e;
+        }
     }
 
     public static function createCondition(): ElementConditionInterface
@@ -569,7 +635,10 @@ class Code extends Element
             case 'voucher':
                 {
                     if ($voucher = $this->getVoucher()) {
-                        return Html::a(Html::encode((string)$voucher), $voucher->getCpEditUrl());
+                        $label = Html::encode((string)$voucher);
+
+                        // Staff can manage codes without being able to open their vouchers
+                        return $voucher->getIsEditable() ? Html::a($label, $voucher->getCpEditUrl()) : $label;
                     }
 
                     return '-';
@@ -577,7 +646,10 @@ class Code extends Element
             case 'voucherType':
                 {
                     if ($voucherType = $this->getVoucherType()) {
-                        return Html::a(Html::encode($voucherType->name), $voucherType->getCpEditUrl());
+                        $label = Html::encode($voucherType->name);
+                        $url = $voucherType->getCpEditUrl();
+
+                        return $url ? Html::a($label, $url) : $label;
                     }
 
                     return '';
@@ -586,7 +658,10 @@ class Code extends Element
                 {
 
                     if ($order = $this->getOrder()) {
-                        return Html::a(Html::encode((string)$order), $order->getCpEditUrl());
+                        $label = Html::encode((string)$order);
+
+                        // Commerce only opens orders for users who can manage them
+                        return Craft::$app->getElements()->canView($order) ? Html::a($label, $order->getCpEditUrl()) : $label;
                     }
 
                     return '-';
@@ -612,5 +687,42 @@ class Code extends Element
     protected function cpEditUrl(): ?string
     {
         return UrlHelper::cpUrl('gift-voucher/codes/' . $this->id);
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * The difference between the amount set on this code and the balance it was loaded with. Returns null when either is
+     * missing, in which case the amount is saved as it is.
+     */
+    private function _getAmountChange(): ?float
+    {
+        if ($this->_savedAmount === null || $this->currentAmount === null) {
+            return null;
+        }
+
+        return round($this->currentAmount - $this->_savedAmount, 2);
+    }
+
+    /**
+     * The balance that saving this code would leave, which `afterSave()` works out the same way in the database.
+     */
+    private function _getNewAmount(): ?float
+    {
+        $amountChange = $this->_getAmountChange();
+
+        if ($amountChange === null) {
+            return $this->currentAmount;
+        }
+
+        $storedAmount = (float)(new Query())
+            ->select('currentAmount')
+            ->from('{{%giftvoucher_codes}}')
+            ->where(['id' => $this->id])
+            ->scalar();
+
+        return max(0, round($storedAmount + $amountChange, 2));
     }
 }

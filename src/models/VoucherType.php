@@ -43,6 +43,11 @@ class VoucherType extends Model
 
     public function getCpEditUrl(): ?string
     {
+        // Match VoucherTypesController, which only lets admins in, and only while admin changes are allowed.
+        if (!$this->id || !Craft::$app->getUser()->getIsAdmin() || !Craft::$app->getConfig()->getGeneral()->allowAdminChanges) {
+            return null;
+        }
+
         return UrlHelper::cpUrl('gift-voucher/voucher-types/' . $this->id);
     }
 
@@ -119,6 +124,18 @@ class VoucherType extends Model
         return $config;
     }
 
+    public function validateFieldLayout(): void
+    {
+        $fieldLayout = $this->getFieldLayout();
+
+        // Before 5.8, Craft only looks for matching handles when some are reserved. It never lets a field use this one.
+        $fieldLayout->reservedFieldHandles = ['id'];
+
+        if (!$fieldLayout->validate()) {
+            $this->addModelErrors($fieldLayout, 'fieldLayout');
+        }
+    }
+
 
     // Public Methods
     // =========================================================================
@@ -131,6 +148,7 @@ class VoucherType extends Model
             [['name', 'handle', 'descriptionFormat'], 'string', 'max' => 255],
             [['handle'], UniqueValidator::class, 'targetClass' => VoucherTypeRecord::class, 'targetAttribute' => ['handle'], 'message' => 'Not Unique'],
             [['handle'], HandleValidator::class, 'reservedWords' => ['id', 'dateCreated', 'dateUpdated', 'uid', 'title']],
+            [['fieldLayout'], 'validateFieldLayout'],
         ];
     }
 

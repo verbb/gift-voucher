@@ -120,7 +120,11 @@ class VouchersController extends Controller
         $this->requirePostRequest();
 
         $voucherId = Craft::$app->getRequest()->getRequiredParam('voucherId');
-        $voucher = GiftVoucher::$plugin->getVouchers()->getVoucherById($voucherId);
+
+        // Deleting a voucher removes it from every site, so look on every site the user can edit, not just the current one.
+        // Without any, Craft would search the current site.
+        $siteIds = Craft::$app->getSites()->getEditableSiteIds();
+        $voucher = $siteIds ? GiftVoucher::$plugin->getVouchers()->getVoucherById($voucherId, $siteIds) : null;
 
         if (!$voucher) {
             throw new Exception(Craft::t('gift-voucher', 'No voucher exists with the ID “{id}”.', ['id' => $voucherId]));
@@ -166,6 +170,8 @@ class VouchersController extends Controller
             if ($duplicate) {
                 try {
                     $voucher = VoucherHelper::duplicateFromPost($oldVoucher, $this->request);
+                    // Craft leaves a copy in its essentials scenario, which skips the SKU checks when the copy is turned off
+                    $voucher->setScenario(Model::SCENARIO_DEFAULT);
                 } catch (InvalidElementException $e) {
                     $transaction->rollBack();
 
@@ -196,6 +202,8 @@ class VouchersController extends Controller
                 $voucher = $oldVoucher;
             }
 
+            $copySku = $voucher->sku;
+
             // Now populate the rest of it from the post data
             VoucherHelper::populateVoucherFromPost($voucher, $this->request);
 
@@ -206,7 +214,12 @@ class VouchersController extends Controller
 
             $success = $elementsService->saveElement($voucher);
 
-            if (!$success && $duplicate && $voucher->getScenario() === Element::SCENARIO_LIVE) {
+            if (!$success && $duplicate) {
+                // A copy can't use a SKU that's taken, so keep its temporary one until staff enter another. One that's too long still needs its error.
+                if ($voucher->sku && mb_strlen($voucher->sku) <= 255 && $voucher->hasErrors('sku')) {
+                    $voucher->sku = $copySku;
+                }
+
                 // Try again with the voucher disabled
                 $voucher->enabled = false;
                 $voucher->setScenario(Model::SCENARIO_DEFAULT);

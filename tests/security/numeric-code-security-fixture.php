@@ -102,7 +102,7 @@ namespace verbb\giftvoucher\elements {
         public ?\DateTime $expiryDate = null;
         public int $available = 10;
         public function __construct(public int $id, public string $codeKey) {}
-        public function getVoucher(): object { return new \stdClass(); }
+        public function getVoucher(): object { return (object)['siteId' => 1]; }
         public static function findOne($criteria): ?self
         {
             self::$lookups[] = $criteria;
@@ -146,6 +146,8 @@ namespace {
         public mixed $storage;
         public array $couponLookups = [];
         public function getSettings(): object { return (object)['cartVariable' => 'cart']; }
+        public function getSites(): self { return $this; }
+        public function getCurrentSite(): object { return (object)['id' => 1]; }
         public function getCarts(): self { return $this; }
         public function getCart(): Order { return $this->cart; }
         public function getOrders(): self { return $this; }

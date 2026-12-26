@@ -91,6 +91,8 @@ The amount the code was worth when it was created. It doesn’t change as the co
 **Type:** `float|null`
 
 The unredeemed amount recorded for the code. Because vouchers can be redeemed multiple times, this amount can be used all at once or across several orders. Active checkout holds reduce the amount currently available without changing this value until the order completes.
+
+Saving a code only updates the stored amount when you’ve changed this value since loading the code. The difference is applied to the balance at the time of saving, so an order that redeems the code in the meantime is still counted. If you need an exact amount, load the code again just before setting it.
 :::
 
 ::: reference

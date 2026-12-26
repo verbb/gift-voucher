@@ -87,7 +87,7 @@ class GiftVoucher extends Plugin
 
     public bool $hasCpSection = true;
     public bool $hasCpSettings = true;
-    public string $schemaVersion = '3.1.1';
+    public string $schemaVersion = '3.1.2';
     public string $minVersionRequired = '2.4.1';
 
 
@@ -197,6 +197,16 @@ class GiftVoucher extends Plugin
         }
 
         return $nav;
+    }
+
+    public function beforeSaveSettings(): bool
+    {
+        if (!parent::beforeSaveSettings()) {
+            return false;
+        }
+
+        // The settings page saves the code field layout along with the settings, so refuse both when it's invalid.
+        return !Craft::$app->getRequest()->getIsCpRequest() || $this->getCodes()->validateFieldLayout();
     }
 
 

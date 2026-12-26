@@ -192,7 +192,7 @@ $codes = \verbb\giftvoucher\elements\Code::find()
 ::: reference
 ### `dateUpdated`
 
-Narrows the query results based on the codes’ last-updated dates.
+Narrows the query results based on the codes’ last-updated dates. A code is updated when it’s saved, and when an order redeems it or returns value to it.
 
 | Value | Fetches codes… |
 | --- | --- |
@@ -369,6 +369,7 @@ Narrows the query results based on the Commerce line items the codes were bought
 | `'not 1'` | not bought in a line item with an ID of 1. |
 | `[1, 2]` | bought in a line item with an ID of 1 or 2. |
 | `['not', 1, 2]` | not bought in a line item with an ID of 1 or 2. |
+| `[]` | none, as the list is empty. |
 
 ::: code
 ```twig Twig
@@ -442,6 +443,7 @@ Narrows the query results based on the Commerce orders the codes were bought in,
 | `'not 1'` | not bought in an order with an ID of 1. |
 | `[1, 2]` | bought in an order with an ID of 1 or 2. |
 | `['not', 1, 2]` | not bought in an order with an ID of 1 or 2. |
+| `[]` | none, as the list is empty. |
 
 ::: code
 ```twig Twig

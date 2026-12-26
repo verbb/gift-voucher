@@ -42,7 +42,7 @@ namespace {
     check('A new order has no blocking payment claim', !$method->invoke($service, []));
     check('An unrecorded payment claim blocks an overlapping request', $method->invoke($service, [reservation(Reservations::STATUS_HELD, null)]));
     check('A recorded incomplete attempt allows the order to retry', !$method->invoke($service, [reservation(Reservations::STATUS_HELD, 'recorded-transaction')]));
-    check('A payment marked for review still blocks retries', $method->invoke($service, [reservation(Reservations::STATUS_REVIEW, 'ambiguous-transaction')]));
+    check('A payment marked for review allows the order to retry', !$method->invoke($service, [reservation(Reservations::STATUS_REVIEW, 'ambiguous-transaction')]));
     check('Any unrecorded claim blocks a multi-voucher retry', $method->invoke($service, [
         reservation(Reservations::STATUS_HELD, 'recorded-transaction'),
         reservation(Reservations::STATUS_HELD, null),

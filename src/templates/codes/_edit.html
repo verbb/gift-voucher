@@ -111,7 +111,11 @@
     <div class="meta">
         {% if code.getVoucher() %}
             {% set voucherInput %}
-                <a href="{{ code.getVoucher().getCpEditUrl() }}">{{ code.getVoucher().title }}</a>
+                {% if code.getVoucher().getIsEditable() %}
+                    <a href="{{ code.getVoucher().getCpEditUrl() }}">{{ code.getVoucher().title }}</a>
+                {% else %}
+                    {{ code.getVoucher().title }}
+                {% endif %}
             {% endset %}
         {% else %}
             {% set voucherInput %}
@@ -125,7 +129,11 @@
 
         {% if code.getVoucherType() %}
             {% set voucherTypeInput %}
-                <a href="{{ code.getVoucherType().getCpEditUrl() }}">{{ code.getVoucherType().name }}</a>
+                {% if code.getVoucherType().getCpEditUrl() %}
+                    <a href="{{ code.getVoucherType().getCpEditUrl() }}">{{ code.getVoucherType().name }}</a>
+                {% else %}
+                    {{ code.getVoucherType().name }}
+                {% endif %}
             {% endset %}
         {% else %}
             {% set voucherTypeInput %}
@@ -139,7 +147,11 @@
 
         {% if code.getOrder() %}
             {% set productInput %}
-                <a href="{{ code.getOrder().getCpEditUrl() }}">{{ code.getOrder() }}</a>
+                {% if canView(code.getOrder()) %}
+                    <a href="{{ code.getOrder().getCpEditUrl() }}">{{ code.getOrder() }}</a>
+                {% else %}
+                    {{ code.getOrder() }}
+                {% endif %}
             {% endset %}
         {% else %}
             {% set productInput %}

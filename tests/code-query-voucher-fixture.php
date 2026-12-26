@@ -49,6 +49,10 @@ try {
     check('An unknown voucher SKU finds no codes', Code::find()->voucher($unknownSku)->count() === 0);
     check('An unsaved voucher finds no codes', Code::find()->voucher(new Voucher())->count() === 0);
     check('An empty voucher ID list finds no codes', Code::find()->voucherId([])->count() === 0);
+    check('An empty order ID list finds no codes', Code::find()->orderId([])->count() === 0);
+    check('An empty line item ID list finds no codes', Code::find()->lineItemId([])->count() === 0);
+    check('A null order ID and line item ID leave the query unfiltered', Code::find()->orderId(null)->lineItemId(null)->count() === Code::find()->count());
+    check('An empty order ID list finds no codes in Twig', $view->renderString('{{ craft.giftVoucher.codes().orderId([]).count() }}') === '0');
     check('An unknown voucher SKU finds no codes in Twig', $view->renderString('{{ craft.giftVoucher.codes().voucher(sku).count() }}', ['sku' => $unknownSku]) === '0');
     check('An unknown voucher SKU param finds no codes in Twig', $view->renderString('{{ craft.giftVoucher.codes({ voucher: sku }).count() }}', ['sku' => $unknownSku]) === '0');
     check('A null voucher leaves the query unfiltered', Code::find()->voucher(null)->count() === Code::find()->count());

@@ -342,6 +342,53 @@ try {
     check('Payment taken, second code no longer needed: nothing is still held', $plugin->getReservations()->getHeldAmount($code->id) === 0.0 && $plugin->getReservations()->getHeldAmount($otherCode->id) === 0.0);
     LateTax::$amount = 0;
 
+    // A smaller cart that the voucher covers doesn't lose anything.
+    $code = $newCode(100);
+    $order = $newCart($code, 120);
+    $sendOffSite($order);
+    $order = $changeCart($order, $code, 80);
+    check('Smaller cart the voucher covers: the order completes', $staffComplete($order) === null && $load($order)->isCompleted && $redeemed($order) === 80.0 && $balance($code) === 20.0);
+
+    // Both codes are used, and the customer only pays the tax. They pay off-site, then their cart gets smaller.
+    $code = $newCode(60);
+    $otherCode = $newCode(50);
+    LateTax::$amount = 10;
+    $order = $newCart(null, 100);
+    $storage->keys = [$code->codeKey, $otherCode->codeKey];
+    $order->setRecalculationMode(Order::RECALCULATION_MODE_ADJUSTMENTS_ONLY);
+
+    if (!Craft::$app->getElements()->saveElement($order)) {
+        throw new RuntimeException(json_encode($order->getErrors()));
+    }
+
+    $order = $load($order);
+    $sendOffSite($order);
+    $order = $load($order);
+
+    foreach ($order->getLineItems() as $item) {
+        $item->setPrice(50);
+        $item->setPromotionalPrice(null);
+    }
+
+    LateTax::$amount = 5;
+    $order->setRecalculationMode(Order::RECALCULATION_MODE_ADJUSTMENTS_ONLY);
+
+    if (!Craft::$app->getElements()->saveElement($order)) {
+        throw new RuntimeException(json_encode($order->getErrors()));
+    }
+
+    check('Unfinished payment, second code no longer needed: it’s still on the order and tax is owing', count(array_filter($load($order)->getAdjustments(), static fn($adjustment): bool => $adjustment->type === 'voucher')) === 2 && $load($order)->hasOutstandingBalance());
+    check('Unfinished payment, second code no longer needed: the order completes and only the first is redeemed', $staffComplete($order) === null && $load($order)->isCompleted && $redeemed($order) === 50.0 && $balance($code) === 10.0 && $balance($otherCode) === 50.0);
+    check('Unfinished payment, second code no longer needed: nothing is still held', $plugin->getReservations()->getHeldAmount($code->id) === 0.0 && $plugin->getReservations()->getHeldAmount($otherCode->id) === 0.0);
+    LateTax::$amount = 0;
+
+    // Nothing is waiting on this hold, because the gateway was never contacted.
+    $code = $newCode(60);
+    $order = $newCart($code, 100);
+    $plugin->getReservations()->reserveOrder($order, true);
+    $order = $changeCart($order, null, 100);
+    check('Payment that never reached the gateway: the order completes and the hold is released', $staffComplete($order) === null && $load($order)->isCompleted && $hold($order)['status'] === 'released' && $balance($code) === 60.0);
+
     // The customer finishes their payment after staff were refused, which the gateway's webhook reports.
     $code = $newCode(60);
     $order = $newCart($code, 100);
@@ -351,20 +398,12 @@ try {
     $error = $approve($payment);
     check('Payment approved after staff were refused: the order completes (' . ($error ?? 'no error') . ')', $load($order)->isCompleted && $hold($order)['status'] === 'released');
 
-    // Everything else that completes an order without a payment gets the same error as before.
+    // A customer who removed their code, or a site's own script, isn't using the order page.
     $code = $newCode(60);
     $order = $newCart($code, 100);
     $sendOffSite($order);
     $order = $changeCart($order, null, 100);
-
-    try {
-        $order->markAsComplete();
-        $error = null;
-    } catch (Throwable $e) {
-        $error = $e;
-    }
-
-    check('Not completed from the order page: the error is unchanged', $error instanceof RuntimeException && !$error instanceof ConflictHttpException && !$load($order)->isCompleted);
+    check('Not completed from the order page: the order completes', $order->markAsComplete() && $load($order)->isCompleted && $hold($order)['status'] === 'released');
 } finally {
     $app->controller = null;
     $plugin->set('codeStorage', $originalStorage);

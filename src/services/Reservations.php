@@ -235,11 +235,16 @@ class Reservations extends Component
                     continue;
                 }
 
-                if (!$paymentTaken) {
-                    throw new RuntimeException('This order has a gift voucher hold that no longer matches its saved discount.');
+                $extraAmount = round($amount - (float)$reservation->amount, 2);
+
+                if ($extraAmount > 0 && !$this->_hasEnoughBalance($this->_getUnheldAmount($codeId), $extraAmount)) {
+                    throw new RuntimeException('A gift voucher no longer has enough available value for this order.');
                 }
 
-                $this->_resizeHold($reservation, $amount);
+                // An earlier payment may still succeed, so starting another one never frees value. Completing the order does.
+                if ($extraAmount > 0 || !$claimPayment) {
+                    $this->_resizeHold($reservation, $amount);
+                }
             }
 
             foreach ($adjustments as $codeId => $adjustment) {
@@ -920,9 +925,9 @@ class Reservations extends Component
     }
 
     /**
-     * Commerce's order page completes a cart without catching errors, so staff would only see a server error for a hold that
-     * doesn't match. If a payment was taken, the order would complete, but without a voucher that saving it had dropped.
-     * Craft shows staff this exception's message. Everything else that completes an order isn't affected.
+     * Saving a cart in the control panel can drop a voucher whose code is only in the customer's session. Completing it would
+     * then release the hold and charge full price, although the customer's payment is still open or was already taken.
+     * Commerce's order page doesn't catch errors, but Craft shows staff this exception's message.
      */
     private function _checkHoldsForStaff(Order $order): void
     {
@@ -933,20 +938,15 @@ class Reservations extends Component
             return;
         }
 
-        $holds = $this->_getActiveOrderReservations($order);
-
-        if ($this->_hasAcceptedPayment($order)) {
-            // Completing a paid order fits its holds to their discounts, so only a voucher it has lost and still needs matters.
-            if (!$order->hasOutstandingBalance()) {
-                return;
-            }
-
-            $codeIds = $this->_getVoucherCodeIds($order);
-            $holds = array_filter($holds, static fn(Reservation $reservation): bool => !in_array((int)$reservation->codeId, $codeIds, true));
-        } else {
-            $adjustments = $this->_getVoucherAdjustments($order);
-            $holds = array_filter($holds, fn(Reservation $reservation): bool => !$this->_amountsMatch((float)$reservation->amount, $adjustments[$reservation->codeId]['amount'] ?? 0.0));
+        // Completing an order fits its holds to their discounts, so only a voucher it has lost and still needs matters.
+        if (!$order->hasOutstandingBalance()) {
+            return;
         }
+
+        $codeIds = $this->_getVoucherCodeIds($order);
+
+        // A hold without a transaction or this message was never used by a payment that reached the gateway.
+        $holds = array_filter($this->_getActiveOrderReservations($order), static fn(Reservation $reservation): bool => !in_array((int)$reservation->codeId, $codeIds, true) && ($reservation->transactionHash || $reservation->message === self::MESSAGE_PAYMENT_STARTED));
 
         if (!$holds) {
             return;
@@ -1210,8 +1210,27 @@ class Reservations extends Component
             ], ['id' => $codeId])
             ->execute();
 
-        // Wait until the change is committed, or another request could cache the old balance again.
-        Craft::$app->getDb()->onAfterTransaction(fn() => $this->_clearCodeCaches($codeId));
+        // Wait until the change is committed, or another request could cache the old balance again. Saving a code also locks its
+        // element and then its balance, so updating the element while the balance is locked here could deadlock with a save.
+        Craft::$app->getDb()->onAfterTransaction(fn() => $this->_markCodeUpdated($codeId));
+    }
+
+    /**
+     * Updates the date that code queries and the control panel use, which isn't the one stored with the balance. The caches
+     * are cleared even if that fails, as they have the old balance.
+     */
+    private function _markCodeUpdated(int $codeId): void
+    {
+        try {
+            Db::update(Table::ELEMENTS, ['dateUpdated' => Db::prepareDateForDb(new DateTime())], ['id' => $codeId]);
+        } catch (Throwable $e) {
+            GiftVoucher::error('Unable to update the date of gift voucher code {id}: {message}', [
+                'id' => $codeId,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        $this->_clearCodeCaches($codeId);
     }
 
     /**
@@ -1238,8 +1257,10 @@ class Reservations extends Component
     private function _hasBlockingPaymentClaim(array $reservations): bool
     {
         foreach ($reservations as $reservation) {
-            // An empty hash means another request claimed the hold before Commerce persisted its transaction.
-            if (!$reservation->transactionHash || $reservation->status === self::STATUS_REVIEW) {
+            // An empty hash means another request claimed the hold before Commerce persisted its transaction. A hold in
+            // review doesn't block its own order, as some gateways throw an error for a declined card, which looks the same
+            // as an unknown result. Its value still can't be used on another order.
+            if (!$reservation->transactionHash) {
                 return true;
             }
         }

@@ -102,7 +102,13 @@ $vouchers = \verbb\giftvoucher\elements\Voucher::find()
 ::: reference
 ### `availableForPurchase`
 
-Narrows the query results to vouchers that are available for purchase.
+Narrows the query results based on whether the vouchers are available for purchase. Leaving out the value is the same as passing `true`.
+
+| Value | Fetches vouchers… |
+| --- | --- |
+| `true` | that are available for purchase. |
+| `false` | that aren’t available for purchase. |
+| `null` | regardless of whether they’re available for purchase. |
 
 ::: code
 ```twig Twig
@@ -474,6 +480,34 @@ Narrows the query results based on the vouchers’ prices.
 // Fetch vouchers that cost 100 or more
 $vouchers = \verbb\giftvoucher\elements\Voucher::find()
     ->price('>= 100')
+    ->all();
+```
+:::
+:::
+
+::: reference
+### `promotable`
+
+Narrows the query results based on whether the vouchers are promotable, which means Commerce discounts and sales can apply to them. Leaving out the value is the same as passing `true`.
+
+| Value | Fetches vouchers… |
+| --- | --- |
+| `true` | that are promotable. |
+| `false` | that aren’t promotable. |
+| `null` | regardless of whether they’re promotable. |
+
+::: code
+```twig Twig
+{# Fetch vouchers that aren’t promotable #}
+{% set vouchers = craft.giftVoucher.vouchers()
+    .promotable(false)
+    .all() %}
+```
+
+```php PHP
+// Fetch vouchers that aren’t promotable
+$vouchers = \verbb\giftvoucher\elements\Voucher::find()
+    ->promotable(false)
     ->all();
 ```
 :::

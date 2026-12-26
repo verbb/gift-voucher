@@ -56,9 +56,11 @@ You can also allow your customers to set a custom amount to purchase on their gi
 
 ```twig
 {% if voucher.customAmount %}
-    <input type="text" name="options[amount]" placeholder="Amount">
+    <input type="number" name="options[amount]" min="0.01" step="0.01" placeholder="Amount" required>
 {% endif %}
 ```
+
+Use a `number` field, as it always sends the amount in the format Gift Voucher reads, such as `12.50`. An amount like `12,50` or `$50` is refused with an error on the line item. A blank, zero or negative amount is refused in the same way, unless the voucher has a price from your own code. `min` and `required` let the browser catch those before the form is sent.
 
 ### Line Item Options
 You can also set additional data through [line item options](https://docs.craftcms.com/commerce/v3/adding-to-and-updating-the-cart.html#line-item-options-and-notes). These values can be whatever you like, and very flexible.

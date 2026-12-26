@@ -1,7 +1,7 @@
 <?php
 // Run against a development Craft application with Commerce and Gift Voucher installed. Every change is rolled back.
 // Checks that a customer can keep trying to pay after a declined payment, while an off-site attempt is still open or
-// after one was declined, and that a payment with an unknown result still blocks another attempt.
+// after one was declined, and that a payment with an unknown result keeps its value held without blocking the order.
 $craftPath = getenv('GIFT_VOUCHER_TEST_CRAFT');
 $voucherId = (int)getenv('GIFT_VOUCHER_TEST_VOUCHER_ID');
 $purchasableId = (int)getenv('GIFT_VOUCHER_TEST_PURCHASABLE_ID');
@@ -131,6 +131,13 @@ try {
         $commerce->getTransactions()->saveTransaction($child);
         $commerce->getPayments()->trigger($commerce->getPayments()::EVENT_AFTER_COMPLETE_PAYMENT, new TransactionEvent(['transaction' => $payment]));
     };
+    // What's left of the order's code for any other order.
+    $available = static fn(Order $order): float => (float)(new Query())
+        ->select(['codes.currentAmount'])
+        ->from(['codes' => '{{%giftvoucher_codes}}'])
+        ->innerJoin(['reservations' => '{{%giftvoucher_reservations}}'], '[[reservations.codeId]] = [[codes.id]]')
+        ->where(['reservations.orderNumber' => $order->number])
+        ->scalar() - (float)(new Query())->from('{{%giftvoucher_reservations}}')->where(['orderNumber' => $order->number, 'status' => ['held', 'review']])->sum('amount');
     $hold = static fn(Order $order): array => (new Query())->select(['status', 'transactionHash'])->from('{{%giftvoucher_reservations}}')->where(['orderNumber' => $order->number])->one() ?: [];
     $good = '4242424242424242';
     $bad = '4111111111111111';
@@ -188,9 +195,26 @@ try {
     $broken = $break($order);
     $needsReview = ['status' => 'review', 'transactionHash' => $broken->hash];
     check('Unknown result: the hold needs review', $hold($order) === $needsReview);
-    check('Unknown result: another card is refused', $pay($order, $good) !== null && $hold($order) === $needsReview);
+    check('Unknown result: another card can be tried, and its decline leaves the hold in review', $pay($order, $bad) === Craft::t('commerce', 'Dummy gateway payment failed.') && $hold($order) === $needsReview);
+    check('Unknown result: other orders can’t use the value', $available($order) === 0.0);
     $declineOffSite($offSite);
     check('Unknown result, then the only off-site attempt is declined: the hold still needs review', $hold($order) === $needsReview);
+    check('Unknown result, then a good card: the order completes and the value is spent once', $pay($order, $good) === null && $hold($order)['status'] === 'spent' && $available($order) === 0.0);
+
+    // The first payment went through after all, and the gateway's webhook reports it once another card has paid.
+    $child = $commerce->getTransactions()->createTransaction(null, $commerce->getTransactions()->getTransactionByHash($broken->hash));
+    $child->status = TransactionRecord::STATUS_SUCCESS;
+    $commerce->getTransactions()->saveTransaction($child);
+    check('Unknown result that succeeds after another card paid: the value is still only spent once', $hold($order)['status'] === 'spent' && $available($order) === 0.0 && (int)(new Query())->from('{{%giftvoucher_redemptions}}')->where(['orderId' => $order->id])->count() === 1);
+
+    // The same, but the first payment is reported while the second is still open off-site.
+    $order = $newCart();
+    $broken = $break($order);
+    $sendOffSite($order);
+    $child = $commerce->getTransactions()->createTransaction(null, $commerce->getTransactions()->getTransactionByHash($broken->hash));
+    $child->status = TransactionRecord::STATUS_SUCCESS;
+    $commerce->getTransactions()->saveTransaction($child);
+    check('Unknown result that succeeds while another payment is open: the order completes and the value is spent', Order::find()->id($order->id)->status(null)->one()->isCompleted && $hold($order)['status'] === 'spent' && $available($order) === 0.0);
 
     $order = $newCart();
     $first = $sendOffSite($order);
@@ -213,7 +237,7 @@ try {
     });
     $pay($order, $bad);
     check('Unknown result during a payment that is declined: the hold still needs review', $hold($order) === ['status' => 'review', 'transactionHash' => $broken->hash]);
-    check('Unknown result during a payment that is declined: another card is refused', $pay($order, $good) !== null && $hold($order)['status'] === 'review');
+    check('Unknown result during a payment that is declined: another card is accepted', $pay($order, $good) === null && $hold($order)['status'] === 'spent');
 } finally {
     $plugin->set('codeStorage', $originalStorage);
     $transaction->rollBack();

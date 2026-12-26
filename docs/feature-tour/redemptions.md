@@ -34,7 +34,13 @@ Redemptions are also tracked every time a voucher code is used in an order. A re
 
 Gift Voucher holds the applied value when an order starts payment. The hold prevents another checkout from spending the same value while a direct or off-site payment is still being resolved. When the order completes, the hold becomes a redemption. An explicit declined payment releases the hold so the value becomes available again.
 
-A missing callback, network error or abandoned browser does not prove that a payment failed, so these holds do not expire automatically. Open the voucher code in the control panel to review its active holds. A completed order can retry redemption from this screen. Release a hold manually only after checking the related Commerce transaction and confirming that it cannot still succeed.
+If a customer changes their cart or removes the code while a payment is still open, the original amount stays held. When the order completes, anything it didn't use goes back to the code. If the voucher now covers more of the cart, the extra is held when they start another payment.
+
+A missing callback, network error or abandoned browser does not prove that a payment failed, so these holds do not expire automatically. Open the voucher code in the control panel to review its active holds. A completed order can retry redemption from this screen. Before you use **Release**, check every failed or open transaction on the order in the gateway and confirm that none of them can still succeed. The hold only shows one of them.
+
+When a payment fails without a clear answer from the gateway, its hold is marked **Needs review**. Some gateways report a declined card this way. The customer can still pay for the same cart, but the value can't be used on another order unless you release it.
+
+If a request stops while it's contacting the gateway, Commerce may not save a transaction. The hold then has no transaction beside it, and the customer can't pay for that cart until you release the hold. Look for the payment in the gateway first, and if it went through, refund it there before you release the hold.
 
 ## Editing a Completed Order
 

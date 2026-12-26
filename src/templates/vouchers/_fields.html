@@ -67,7 +67,7 @@
     {{ forms.selectField({
         label: 'Tax' | t('gift-voucher'),
         name: 'taxCategoryId',
-        value: voucher.taxCategoryId,
+        value: voucher.getTaxCategory().id,
         required: true,
         options: craft.commerce.taxCategories.getAllTaxCategoriesAsList()
     }) }}
@@ -77,10 +77,16 @@
         {% set shippingCategories = shippingCategories|merge([{ value: shippingCategory.id, label: shippingCategory.name }]) %}
     {% endfor %}
 
+    {# A new voucher has no category yet, and a saved one may have been deleted. Select the listed store's default then, or the browser sends the first option. #}
+    {% set shippingCategoryId = voucher.shippingCategoryId %}
+    {% if shippingCategoryId not in shippingCategories | column('value') %}
+        {% set shippingCategoryId = craft.commerce.shippingCategories.getDefaultShippingCategory(craft.commerce.stores.currentStore.id).id %}
+    {% endif %}
+
     {{ forms.selectField({
         label: 'Shipping' | t('gift-voucher'),
         name: 'shippingCategoryId',
-        value: voucher.shippingCategoryId,
+        value: shippingCategoryId,
         required: true,
         options: shippingCategories
     }) }}
@@ -89,12 +95,13 @@
 {% macro generalFields(voucher) %}
     {%- import '_includes/forms' as forms -%}
 
+    {# A copy's temporary SKU shows as blank. A voucher that's already on sale with one keeps it, so its edit page still saves. #}
     {{ forms.textField({
         id: 'sku',
         label: 'SKU' | t('gift-voucher'),
         required: true,
         name: 'sku',
-        value: voucher.sku,
+        value: voucher.enabled or not voucher.sku ? voucher.sku : voucher.getSkuAsText(),
         class: 'code',
         placeholder: 'Enter SKU' | t('gift-voucher'),
         errors: voucher.getErrors('sku')

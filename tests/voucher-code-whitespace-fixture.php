@@ -72,7 +72,7 @@ namespace verbb\giftvoucher\elements {
         public static array $records = [];
         public ?\DateTime $expiryDate = null;
         public function __construct(public int $id, public string $codeKey, public int $available = 10) {}
-        public function getVoucher(): object { return new \stdClass(); }
+        public function getVoucher(): object { return (object)['siteId' => 1]; }
 
         // Code keys are matched exactly, as the database query does.
         public static function findOne($criteria): ?self
@@ -129,6 +129,8 @@ namespace {
         public Session $storage;
         public array $couponLookups = [];
         public function getSettings(): object { return (object)['cartVariable' => 'cart']; }
+        public function getSites(): self { return $this; }
+        public function getCurrentSite(): object { return (object)['id' => 1]; }
         public function getCarts(): self { return $this; }
         public function getCart(): Order { return $this->cart; }
         public function getRequest(): FixtureRequest { return new FixtureRequest(null); }

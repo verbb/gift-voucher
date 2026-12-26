@@ -76,6 +76,20 @@ class VoucherTypes extends Component
         return $this->_voucherTypes()->firstWhere('uid', $uid, true);
     }
 
+    /**
+     * Voucher type sources used to be keyed by ID. Returns the current key for one of those, or null for any other key.
+     */
+    public function getCurrentSourceKey(string $sourceKey): ?string
+    {
+        if (!preg_match('/^voucherType:(\d+)$/', $sourceKey, $match)) {
+            return null;
+        }
+
+        $voucherType = $this->getVoucherTypeById((int)$match[1]);
+
+        return $voucherType ? 'voucherType:' . $voucherType->uid : null;
+    }
+
     public function getEditableVoucherTypes(): array
     {
         $userSession = Craft::$app->getUser();
@@ -201,7 +215,9 @@ class VoucherTypes extends Component
                 $layout->type = Voucher::class;
                 $layout->uid = key($data['voucherFieldLayouts']);
 
-                $fieldsService->saveLayout($layout);
+                // Save it even when it's invalid, so the site always matches the project config. The control panel checks a
+                // layout before it gets here.
+                $fieldsService->saveLayout($layout, false);
 
                 $voucherTypeRecord->fieldLayoutId = $layout->id;
             } elseif ($voucherTypeRecord->fieldLayoutId) {
@@ -286,6 +302,7 @@ class VoucherTypes extends Component
                 // Get all the voucher IDs in this group
                 $voucherIds = Voucher::find()
                     ->typeId($voucherTypeRecord->id)
+                    ->site('*')->unique()
                     ->status(null)
                     ->limit(null)
                     ->ids();
@@ -372,6 +389,7 @@ class VoucherTypes extends Component
         try {
             $vouchers = Voucher::find()
                 ->typeId($voucherTypeRecord->id)
+                ->site('*')->unique()
                 ->status(null)
                 ->limit(null)
                 ->all();

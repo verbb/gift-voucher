@@ -128,16 +128,16 @@ class VoucherQuery extends ElementQuery
         return $this;
     }
 
-    public function promotable(bool $value = true): static
+    public function promotable(bool|string|null $value = true): static
     {
-        $this->promotable = $value;
+        $this->promotable = $value === null || $value === '' ? null : (bool)$value;
 
         return $this;
     }
 
-    public function availableForPurchase(bool $value = true): static
+    public function availableForPurchase(bool|string|null $value = true): static
     {
-        $this->availableForPurchase = $value;
+        $this->availableForPurchase = $value === null || $value === '' ? null : (bool)$value;
 
         return $this;
     }
@@ -169,8 +169,21 @@ class VoucherQuery extends ElementQuery
             'giftvoucher_vouchers.availableForPurchase',
         ]);
 
-        if ($this->availableForPurchase) {
-            $this->subQuery->andWhere(['giftvoucher_vouchers.availableForPurchase' => $this->availableForPurchase]);
+        foreach (['promotable', 'availableForPurchase'] as $param) {
+            $value = $this->$param;
+
+            // `false` is a filter too. Only a blank value isn't, such as one from a search form with nothing chosen.
+            if (!in_array($value, [null, '', []], true)) {
+                $column = "giftvoucher_vouchers.$param";
+
+                if (is_array($value)) {
+                    $this->subQuery->andWhere([$column => $value]);
+                } else {
+                    // Criteria can be text, such as `true` or `not 1`
+                    $value = filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? $value;
+                    $this->subQuery->andWhere(Db::parseBooleanParam($column, $value));
+                }
+            }
         }
 
         if ($this->postDate) {
@@ -194,7 +207,8 @@ class VoucherQuery extends ElementQuery
             $this->subQuery->andWhere(Db::parseParam('giftvoucher_vouchers.typeId', $this->typeId));
         }
 
-        if ($this->price) {
+        // 0 is a price, unlike a blank value
+        if ($this->price || is_numeric($this->price)) {
             $this->subQuery->andWhere(Db::parseParam('giftvoucher_vouchers.price', $this->price));
         }
 

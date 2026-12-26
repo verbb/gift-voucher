@@ -64,13 +64,8 @@ class DownloadsController extends Controller
         }
 
         $siteHandle = $this->request->getParam('site');
-        $site = Craft::$app->getSites()->getPrimarySite();
-
-        if ($siteHandle) {
-            if ($requestedSite = Craft::$app->getSites()->getSiteByHandle($siteHandle)) {
-                $site = $requestedSite;
-            }
-        }
+        $requestedSite = $siteHandle ? Craft::$app->getSites()->getSiteByHandle($siteHandle) : null;
+        $site = $requestedSite ?? Craft::$app->getSites()->getPrimarySite();
 
         if ($hasNumber) {
             $order = Commerce::getInstance()->getOrders()->getOrderByNumber($number);
@@ -100,15 +95,25 @@ class DownloadsController extends Controller
         }
 
         // Switch to use the correct site/language
+        $originalSite = Craft::$app->getSites()->getCurrentSite();
         $originalLanguage = Craft::$app->language;
         $originalFormattingLocale = Craft::$app->formattingLocale;
 
-        Locale::switchAppLanguage($site->language);
+        try {
+            // Links go through the primary site, so load the voucher's content from the site they name. A link without
+            // a site stays on the current one.
+            if ($requestedSite) {
+                Craft::$app->getSites()->setCurrentSite($requestedSite);
+            }
 
-        $pdf = GiftVoucher::$plugin->getPdf()->renderPdf($codes, $order, $lineItem, $option);
+            Locale::switchAppLanguage($site->language);
 
-        // Set previous language back
-        Locale::switchAppLanguage($originalLanguage, $originalFormattingLocale);
+            $pdf = GiftVoucher::$plugin->getPdf()->renderPdf($codes, $order, $lineItem, $option);
+        } finally {
+            // Set the previous site and language back. Setting the site can change the language, so do it first.
+            Craft::$app->getSites()->setCurrentSite($originalSite);
+            Locale::switchAppLanguage($originalLanguage, $originalFormattingLocale);
+        }
 
         $filenameFormat = GiftVoucher::$plugin->getSettings()->voucherCodesPdfFilenameFormat;
 

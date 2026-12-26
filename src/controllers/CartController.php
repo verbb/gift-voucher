@@ -134,7 +134,9 @@ class CartController extends BaseFrontEndController
 
     protected function resolveOrder(): Order
     {
-        if ($this->request->getParam('orderId') !== null) {
+        // The order page has its own controller for an order's vouchers. Site requests always use the current cart, ignoring
+        // any `orderId` so existing templates keep working.
+        if ($this->request->getParam('orderId') !== null && $this->request->getIsCpRequest()) {
             throw new ForbiddenHttpException('An order cannot be selected for this request.');
         }
 

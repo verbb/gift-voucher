@@ -75,6 +75,17 @@ class Codes extends BaseRelationField
         return $html . Html::hiddenInput($this->handle . '[savedCodeIds]', implode(',', $this->_getStoredCodeIds($order)));
     }
 
+    protected function settingsTemplateVariables(): array
+    {
+        // Voucher type sources used to be keyed by ID. Craft wouldn't tick one of those, and saving would then drop it.
+        if (is_array($this->sources)) {
+            $voucherTypes = GiftVoucher::$plugin->getVoucherTypes();
+            $this->sources = array_map(fn(string $key): string => $voucherTypes->getCurrentSourceKey($key) ?? $key, $this->sources);
+        }
+
+        return parent::settingsTemplateVariables();
+    }
+
 
     // Private Methods
     // =========================================================================

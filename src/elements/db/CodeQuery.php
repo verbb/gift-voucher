@@ -155,8 +155,8 @@ class CodeQuery extends ElementQuery
 
     protected function beforePrepare(): bool
     {
-        // See if 'type' or 'voucher' were set to invalid handles, SKUs or an unsaved voucher
-        if ($this->typeId === [] || $this->voucherId === []) {
+        // See if 'type' or 'voucher' were set to invalid handles, SKUs or an unsaved voucher, or if a list of IDs was empty
+        if ($this->typeId === [] || $this->voucherId === [] || $this->lineItemId === [] || $this->orderId === []) {
             return false;
         }
 

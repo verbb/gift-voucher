@@ -187,7 +187,7 @@ class Vouchers extends Component
             }
 
             // Generate the PDF for the order
-            $pdf = GiftVoucher::$plugin->getPdf()->renderPdf([], $order, null, null);
+            $pdf = $this->_renderEmailPdf($event);
 
             if (!$pdf) {
                 return;
@@ -241,6 +241,34 @@ class Vouchers extends Component
 
     // Private Methods
     // =========================================================================
+
+    private function _renderEmailPdf(MailEvent $event): string
+    {
+        $pdfs = GiftVoucher::$plugin->getPdf();
+        $order = $event->order;
+
+        // Commerce 5.5 and later has already switched to the email's site. Earlier releases only switch the language.
+        $orderSite = method_exists($event->commerceEmail, 'getRenderSite') ? null : $order->getOrderSite();
+
+        if (!$orderSite) {
+            return $pdfs->renderPdf([], $order, null, null);
+        }
+
+        $sites = Craft::$app->getSites();
+        $originalSite = $sites->getCurrentSite();
+        $language = Craft::$app->language;
+
+        try {
+            // Setting the site can change the language, so put back the one Commerce chose for the email.
+            $sites->setCurrentSite($orderSite);
+            Craft::$app->language = $language;
+
+            return $pdfs->renderPdf([], $order, null, null);
+        } finally {
+            $sites->setCurrentSite($originalSite);
+            Craft::$app->language = $language;
+        }
+    }
 
     /**
      * The control panel has its own URL if `baseCpUrl` is set. Otherwise it's available on each site's domain.

@@ -13,6 +13,7 @@ use craft\commerce\db\Table;
 use craft\commerce\elements\Order;
 use craft\commerce\models\Coupon;
 use craft\commerce\models\Discount;
+use craft\commerce\models\OrderAdjustment;
 use craft\helpers\Db;
 use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\adjusters\GiftVoucherAdjuster;
@@ -84,9 +85,9 @@ try {
         }
         return $discount;
     };
-    $newDiscount('Stop processing fixture A', true, 'GV-STOP-A-' . $suffix, 500);
-    $newDiscount('Stop processing fixture B', true, 'GV-STOP-B-' . $suffix, 500);
-    $newDiscount('Keep processing fixture', false, 'GV-KEEP-' . $suffix, 0);
+    $discountA = $newDiscount('Stop processing fixture A', true, 'GV-STOP-A-' . $suffix, 500);
+    $discountB = $newDiscount('Stop processing fixture B', true, 'GV-STOP-B-' . $suffix, 500);
+    $keepDiscount = $newDiscount('Keep processing fixture', false, 'GV-KEEP-' . $suffix, 0);
 
     $code = new Code([
         'voucherId' => $voucherId,
@@ -101,9 +102,15 @@ try {
     $storage->keys = [$code->codeKey];
 
     // An unsaved, empty cart still gets a (zero) voucher adjustment unless a stop-processing coupon removes it.
-    $adjust = static function(?string $couponCode) use ($couponQueries, $storeId): array {
+    $adjust = static function(?string $couponCode, ?Discount $discount = null) use ($couponQueries, $storeId): array {
         $order = new Order(['storeId' => $storeId, 'number' => bin2hex(random_bytes(16))]);
         $order->couponCode = $couponCode;
+
+        // The setting only blocks vouchers when the coupon took something off, so add what Commerce would have.
+        if ($discount) {
+            $order->setAdjustments([new OrderAdjustment(['type' => 'discount', 'name' => $discount->name, 'amount' => 0, 'sourceSnapshot' => ['discountUseId' => $discount->id]])]);
+        }
+
         return $couponQueries(static fn() => (new GiftVoucherAdjuster())->adjust($order));
     };
 
@@ -111,14 +118,14 @@ try {
     check('No coupon: voucher applies', count($adjustments) === 1);
     check('No coupon: no coupon queries', $queries === 0);
 
-    [$adjustments, $queries] = $adjust('GV-STOP-A-' . $suffix);
+    [$adjustments, $queries] = $adjust('GV-STOP-A-' . $suffix, $discountA);
     check('Stop-processing coupon: voucher removed', $adjustments === []);
     check('Stop-processing coupon: at most one coupon query', $queries <= 1);
 
-    [$adjustments] = $adjust('GV-STOP-B-' . $suffix . '-BULK-00250');
+    [$adjustments] = $adjust('GV-STOP-B-' . $suffix . '-BULK-00250', $discountB);
     check('Generated stop-processing coupon: voucher removed', $adjustments === []);
 
-    [$adjustments, $queries] = $adjust('GV-KEEP-' . $suffix);
+    [$adjustments, $queries] = $adjust('GV-KEEP-' . $suffix, $keepDiscount);
     check('Other discount coupon: voucher applies', count($adjustments) === 1);
     check('Other discount coupon: at most one coupon query', $queries <= 1);
 
@@ -126,7 +133,7 @@ try {
     check('Unknown coupon: voucher applies', count($adjustments) === 1);
 
     $plugin->getSettings()->stopProcessing = false;
-    [$adjustments, $queries] = $adjust('GV-STOP-A-' . $suffix);
+    [$adjustments, $queries] = $adjust('GV-STOP-A-' . $suffix, $discountA);
     check('Setting off: voucher applies with a stop-processing coupon', count($adjustments) === 1);
     check('Setting off: no coupon queries', $queries === 0);
 } finally {

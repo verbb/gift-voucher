@@ -108,7 +108,7 @@ Sets the paper orientation for the PDF.
 
 Controls when the adjuster should be applied. Valid options are `beforeTax` (default) and `afterTax`.
 
-If Commerce removes included tax for some of your customers, and you have a tax rate on the order total, `beforeTax` can get those customers' totals wrong. The voucher and payment can add up to more than the order costs, or recalculating a completed order can show an amount owing. If `includeShipping` is on, use `afterTax` instead.
+If Commerce removes included tax for some of your customers, and you have a tax rate on the order total, `beforeTax` can get those customers' totals wrong. The voucher and payment can add up to more than the order costs, or recalculating a completed order can show an amount owing. Use `afterTax` instead.
 
 Changing this setting affects every order with a voucher. With `afterTax`, the voucher no longer lowers the tax charged on the order total, so check your tax reporting first. If you recalculate an order completed before the change, it uses the new setting and can show an amount owing.
 :::

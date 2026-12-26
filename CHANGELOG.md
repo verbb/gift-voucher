@@ -6,6 +6,18 @@
 - Added a **Restore** action for trashed vouchers and voucher codes.
 
 ### Changed
+- Now requires Craft Commerce `5.2.9+`.
+- Changed voucher type sources to use the voucher type's UID instead of its ID (`voucherType:<uid>`). Custom code that uses the old key, such as `$event->sources['voucherType:5']` in an `EVENT_REGISTER_SOURCES` listener or code that sets default columns, needs to use `$event->sources['voucherType:<uid>']`.
+- Run this update first on the environment where your fields and sources were set up, then deploy its project config. Afterwards, check any Gift Vouchers and Gift Voucher Codes fields that are limited to a voucher type.
+- Voucher codes now work on every site of a store that has their voucher, even where the voucher type isn't enabled for the site. They used to be refused, or lose their discount. `code.voucher` returns the voucher on those sites, where it used to return `null`.
+- Vouchers in a store other than the primary one now use that store's shipping category with the same handle as the voucher's, where they used to use its default category. This can change the shipping charged for vouchers in those stores.
+- Downloaded voucher PDFs now use the site the order was placed on instead of the primary site. That covers the whole template, including `currentSite`, globals and the store's currency.
+- Vouchers with a custom amount are now refused with an error on the line item when their price is $0, such as when the amount is blank, zero or negative. Vouchers that your own code gives a price still work without an amount. Sites with their own listener for Commerce's `beforeLineItemsRefreshed` or `afterLineItemsRefreshed` order events aren't checked, as the price isn't known until those have run. A cart that already has a $0 custom amount voucher can't be updated or paid for until every one is given an amount or removed in the same update, or the cart is cleared with `clearLineItems`.
+- Duplicated vouchers are now disabled with a blank SKU, and need a SKU of their own before they can be enabled. Custom code that duplicates a voucher and then sets its SKU now needs to enable it as well.
+- Voucher types and the General settings can't be saved while their field layout has two fields with the same handle. The error names the handle to change.
+- Changed saving a code so a new `currentAmount` applies the difference from the amount it was loaded with.
+- Changed the `gift-voucher/vouchers/delete` action, which now requires permission to edit one of the voucher's sites, as saving a voucher already does.
+- `VoucherType::getCpEditUrl()` now returns `null` for users who can't edit voucher types.
 - Reducing a completed order now returns the voucher value it no longer uses to the code, and lowers the redemption to match, when the order is recalculated and saved. A voucher on a completed order can't be raised above what its code was charged, so any difference shows as owing. Orders already reduced on 4.2.0 are updated the next time they're recalculated and saved, so if you've raised a code's balance by hand for one of those orders, check it afterwards. ([#157](https://github.com/verbb/gift-voucher/issues/157))
 - Updated Plugin Kit to 2.6.1 and the frontend build toolchain to Vite 8.3.8.
 
@@ -15,44 +27,65 @@
 - Fixed carts with a gift voucher not being payable after another plugin or module refused a payment.
 - Fixed customers being unable to pay for an order with a gift voucher after the gateway reported an earlier off-site payment as failed or expired by webhook.
 - Fixed carts with a gift voucher not being payable after a payment stopped before it reached the gateway.
+- Fixed customers being unable to try another card for an order with a gift voucher, when the gateway reported a declined card as an error (such as saved cards with Stripe).
+- Fixed customers being unable to pay after leaving an off-site payment and changing the gift voucher or items on their cart.
 - Fixed an unexplained server error when marking an order as completed in the control panel, when an unfinished payment was still holding gift voucher value.
 - Fixed recalculating a completed order removing its voucher and returning the value, or covering more than was redeemed, when the code was still in the customer's session.
 - Fixed recalculating a completed order removing its voucher when the code had been permanently deleted, and payments on those orders being refused.
 - Fixed voucher codes being applied alongside a coupon that stops further discounts, when staff add a code to, or recalculate, a cart from another store in the control panel.
 - Fixed an error when applying another voucher code to an order that's already fully covered, on Commerce 5.3.13 and later.
 - Fixed an error that could occur when the included tax that Commerce removes from an order is the same amount as its last voucher.
+- Fixed voucher codes being charged for shipping that customers still had to pay, when Commerce's **Minimum Total Price Strategy** is set to Shipping.
+- Fixed voucher codes being charged for included tax that Commerce removes from the whole order, when `includeShipping` is off and `registerAdjuster` is `afterTax`.
+- Fixed voucher codes not covering tax charged on the whole order when `includeShipping` is off and `registerAdjuster` is `afterTax`.
+- Fixed voucher codes not being applied when the cart has a coupon that stops further discounts but doesn't give one, such as when its minimum spend isn't met.
 - Fixed gift voucher codes added or removed in the control panel not changing the discount on a cart that was paid but failed to complete, and a removed code still being redeemed.
 - Fixed customers not being able to remove a voucher code from their cart after it was disabled or deleted.
+- Fixed voucher codes not being added or removed when a storefront form included an `orderId` parameter. It's now ignored, and the current cart is always used.
 - Fixed saving a voucher code in the control panel undoing a redemption, or value returned to the code, that happened while its page was open. If staff changed the amount as well, they're now asked to check it first.
+- Fixed `resave/gift-voucher-codes`, and custom code that saves a voucher code it loaded earlier, undoing redemptions made since the code was loaded.
 - Fixed the Voucher Codes index and cached templates showing a voucher code's old balance after it was redeemed, or had value returned to it.
+- Fixed redeeming a voucher code, or returning value to it, not changing its Date Updated.
 - Fixed `isCodeKeyUnique()` returning `true` for keys that belong to disabled or deleted codes, which could leave a completed order without its voucher code.
+- Fixed the `promotable` voucher query param being ignored, along with `availableForPurchase(false)` and `price(0)`. If a template passes `false` to `availableForPurchase` to list every voucher, leave the param out or pass `null` instead, as `false` now lists only vouchers that aren't available for purchase.
+- Fixed `orderId([])` and `lineItemId([])` returning every code instead of none on code queries.
 - Fixed generating a code key never finishing when every possible key was already used.
 - Fixed new voucher codes not having their default expiry date in events, and losing it if they were saved again in the same request.
 - Fixed an error when upgrading to Craft 5 from Gift Voucher 3.0.19 or earlier.
+- Fixed Gift Vouchers and Gift Voucher Codes fields, and customised index sources, using the wrong voucher type on environments where voucher type IDs differ.
+- Fixed uninstalling Gift Voucher leaving its vouchers and codes in the database, which kept voucher SKUs in use.
 - Fixed an error when deleting a Commerce store, or deploying its deletion, if a voucher used one of the store's shipping categories. Those vouchers now move to the primary store's category with the same handle, or its default category. This can change the shipping charged for them.
 - Fixed orders in a second store losing their shipping charge when recalculated in the control panel, if they contain a voucher and the store's shipping rules use shipping categories.
 - Fixed a voucher's shipping category being replaced when the voucher is saved in a slideout from another store's site. Vouchers that have already changed need their shipping category chosen again.
+- Fixed new vouchers starting with the first tax and shipping category instead of the store's default ones. This can change the tax and shipping charged for vouchers you create from now on. Existing vouchers aren't changed, so if your default categories aren't the first ones, check **Tax** and **Shipping** on each voucher.
+- Fixed a voucher's deleted tax or shipping category being replaced by the first one, instead of the store's default, when the voucher was saved from its edit page.
 - Fixed coupon codes entered in **Manage gift vouchers** being refused when the order isn't in the primary site's store.
 - Fixed an error on a voucher code's edit page, or the wrong amount being shown, when the code was used in a store with a different currency.
 - Fixed voucher codes not saving in the control panel, and **Bulk Generate Codes** refusing the voucher, when the voucher isn't on the primary site.
 - Fixed vouchers opened from another site's Vouchers index showing, and saving over, the primary site's content.
+- Fixed vouchers that aren't on the primary site not being able to be deleted from their edit page.
+- Fixed vouchers that aren't on the primary site being left behind when their voucher type was deleted, and keeping their old URLs when its URL format was changed.
 - Fixed vouchers being saved with a price of 0 when **Price** was left blank. The form now shows an error instead, unless **Custom amount?** is on. A price of 0 can still be entered.
+- Fixed custom voucher amounts that aren't a plain number, such as “12,50” or “$50”, adding a voucher worth nothing to the cart. They're now refused with an error on the line item. A cart that already has one can't be updated or paid for until every such amount is corrected, or its voucher removed, in the same update, or the cart is cleared with `clearLineItems`. If your templates use a text field for the amount, change it to a number field.
 - Fixed a request to save an existing voucher without a `price` setting its price to 0. The voucher now keeps its price.
 - Fixed the Price column on the Vouchers index showing 0 when editing, and not saving the new price.
 - Fixed an error when saving or previewing a voucher with a price that isn't a number, such as `$50`. The form now comes back with the price that was entered and a message beside it.
 - Fixed vouchers getting the wrong post date, and sometimes staying off sale for hours, when **Post Date** was left blank and the first save was refused.
 - Fixed vouchers being saved with an unfinished automatic SKU, or refused because that SKU was taken, when an earlier save was missing a value the SKU uses or the slug was left blank.
+- Fixed vouchers being refused with an "already been taken" SKU error after they'd been duplicated or saved as a new gift voucher. If that's already happening, give the older copy a new SKU or delete it.
 - Fixed vouchers keeping their old description in Commerce's **Add a line item** list and searches after their voucher type's **Order Description Format** changed. Existing vouchers are now resaved in the queue when it changes. To update vouchers whose format changed before this release, run `php craft resave/gift-voucher-vouchers`.
 - Fixed **Save as a new gift voucher** leaving out cards, addresses and other nested content inside Matrix blocks, and replacing the blocks' text on other sites.
 - Fixed **Copy value from site…** doing nothing on the voucher edit page, and tips and warnings that couldn't be dismissed on the voucher and code edit pages.
+- Fixed field layout changes being lost without an error when two fields in a voucher type or the code field layout had the same handle.
 - Fixed Live Preview for vouchers staying blank when the site is on a different domain from the control panel.
 - Fixed Live Preview for vouchers leaving out custom fields.
 - Fixed the voucher code edit page showing fields that don't apply to a saved code's voucher, where anything entered was lost.
 - Fixed the voucher code edit page not marking the tab that contains an invalid field.
 - Fixed changes to an order's Gift Voucher Code field not being saved in the control panel when using order-based code storage. Staff who can edit orders and manage codes can change it until the order is completed.
 - Fixed a server error when choosing **Save as a new code** for a voucher code with Matrix blocks.
-- Fixed the Voucher Codes search still finding a code by its old voucher's name after it was moved to another voucher.
+- Fixed the Voucher Codes search still finding a code by its old voucher's name after it was moved to another voucher. To correct codes that were moved before this release, run `php craft resave/gift-voucher-codes --update-search-index`.
 - Fixed the **Download PDF** button being shown for voucher codes that haven't been saved yet, where it always gave an error.
+- Fixed the voucher, voucher type and order links on voucher codes leading to an error page for users who can't open them.
 - Fixed the Voucher Codes index running extra queries for each code with a disabled, pending or expired voucher, and when showing the Voucher Type column.
 - Fixed **Manage gift vouchers** showing a spinner with no error when the window couldn't be loaded or a code couldn't be removed, such as when the customer had already completed the order.
 - Fixed the order page not scrolling, and staying hidden from screen readers, after cancelling **Manage gift vouchers** or removing a code in it.
@@ -63,6 +96,9 @@
 - Fixed an error when showing vouchers as cards on the Vouchers index and in Gift Vouchers fields, which also stopped the Vouchers index loading on phones.
 - Fixed voucher PDFs failing, or being left off order emails, when their template uses a custom font and PHP can't write to the `vendor` folder, such as on Craft Cloud. ([#138](https://github.com/verbb/gift-voucher/issues/138))
 - Fixed the example PDF template showing voucher amounts in the wrong currency for some site languages. If you've copied it, give its `currency` filter a currency.
+- Fixed `Voucher::getPdfUrl()` ignoring its `option` argument. Templates that already pass one will now have it in the link, so check how your PDF template uses it.
+- Fixed an error when opening a voucher PDF link with a list of values as its option.
+- Fixed voucher PDFs attached to emails using the wrong site's voucher content, such as its title and fields, on Commerce 5.4 and earlier.
 - Fixed the Klaviyo Connect integration not sending a voucher's slug and URL with Klaviyo Connect 7.3 and later.
 - Fixed an error when applying project config changes that delete a voucher type's only site.
 - Fixed an error when rebuilding project config with a voucher type that isn't enabled for every site.

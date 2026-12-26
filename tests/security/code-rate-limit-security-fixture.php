@@ -56,7 +56,9 @@ namespace {
     });
     class FixtureRequest extends \yii\web\Request
     {
+        public bool $isCpRequest = false;
         public function getAcceptsJson(): bool { return true; }
+        public function getIsCpRequest(): bool { return $this->isCpRequest; }
         public function getParam($name): mixed { return $this->getBodyParam($name) ?? $this->getQueryParam($name); }
         public function getRequiredBodyParam($name): mixed { return $this->getBodyParam($name); }
     }
@@ -101,6 +103,7 @@ namespace {
         public int $lookups = 0;
         public int $added = 0;
         public int $removed = 0;
+        public int $orderLookups = 0;
         public function getRequest(): FixtureRequest { return $this->request; }
         public function getResponse(): \yii\web\Response { return $this->response; }
         public function getCache(): \yii\caching\Cache { return $this->cache; }
@@ -109,7 +112,7 @@ namespace {
         public function getCarts(): self { return $this; }
         public function getCart(): Order { return $this->cart; }
         public function getOrders(): self { return $this; }
-        public function getOrderById($id): Order { return $this->cart; }
+        public function getOrderById($id): Order { $this->orderLookups++; return $this->cart; }
         public function getUser(): self { return $this; }
         public function getIdentity(): object { return new \stdClass(); }
         public function getOrderPermissions(): self { return $this; }
@@ -137,14 +140,15 @@ namespace {
         if (!$condition) { throw new \RuntimeException('Failed: ' . $label); }
         echo $label . ": PASS\n";
     }
-    function submit(string $ip, mixed $code = 'UNKNOWN', string $controllerClass = CartController::class, string $actionId = 'add-code', bool $query = false): int
+    function submit(string $ip, mixed $code = 'UNKNOWN', string $controllerClass = CartController::class, string $actionId = 'add-code', bool $query = false, array $params = [], bool $isCpRequest = false): int
     {
         $app = Craft::$app;
         $_SERVER['REMOTE_ADDR'] = $ip;
         $app->request = new FixtureRequest(['enableCookieValidation' => false, 'trustedHosts' => []]);
+        $app->request->isCpRequest = $isCpRequest;
         $_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.99';
-        $app->request->setBodyParams(['orderId' => $controllerClass === OrderVouchersController::class ? 9 : null] + ($query ? [] : ['voucherCode' => $code]));
-        $app->request->setQueryParams($query ? ['voucherCode' => $code] : []);
+        $app->request->setBodyParams(($query ? [] : $params + ['voucherCode' => $code]) + ['orderId' => $controllerClass === OrderVouchersController::class ? 9 : null]);
+        $app->request->setQueryParams($query ? $params + ['voucherCode' => $code] : []);
         $app->response = new \yii\web\Response(['charset' => 'UTF-8']);
         $app->cart = new Order();
         $controller = new $controllerClass('fixture', null);
@@ -177,6 +181,19 @@ namespace {
     check('Allowance refills after the window', submit('192.0.2.3', 'COUPON') === 200);
     check('IPv6 is accepted', submit('2001:db8::1') === 200);
     check('Equivalent IPv6 spelling shares the allowance', submit('2001:0db8:0000:0000:0000:0000:0000:0001') === 429);
+    // Site requests always use the current cart, so an order ID from an older template is ignored rather than refused.
+    $orderLookups = $app->orderLookups;
+    foreach (['the cart’s own ID' => '7', 'an empty value' => ''] as $label => $orderId) {
+        $ip = '192.0.2.3' . strlen($orderId);
+        $added = $app->added;
+        $removed = $app->removed;
+        check("Site request with $label adds the code to the current cart", submit($ip, 'VOUCHER', params: ['orderId' => $orderId]) === 200 && $app->added === $added + 1);
+        check("Site request with $label removes the code from the current cart", submit($ip, 'VOUCHER', actionId: 'remove-code', params: ['orderId' => $orderId]) === 200 && $app->removed === $removed + 1);
+    }
+    $added = $app->added;
+    check('Site request with an order ID in the query string adds the code', submit('192.0.2.32', 'VOUCHER', query: true, params: ['orderId' => '7']) === 200 && $app->added === $added + 1);
+    check('Control panel request with an order ID is still refused', submit('192.0.2.33', 'VOUCHER', params: ['orderId' => '7'], isCpRequest: true) === 403 && $app->added === $added + 1);
+    check('The order ID is never used to look up an order', $app->orderLookups === $orderLookups);
     $app->mutex->busy = true;
     $lookups = $app->lookups;
     check('Concurrent lock contention blocks before lookup', submit('192.0.2.10') === 429 && $app->lookups === $lookups);

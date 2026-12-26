@@ -190,6 +190,7 @@ namespace verbb\giftvoucher\helpers {
     {
         public static function switchAppLanguage(string $language, ?string $formattingLocale = null): void
         {
+            \Craft::$app->language = $language;
         }
     }
 }
@@ -235,6 +236,8 @@ namespace {
     class FixtureSites
     {
         private object $primarySite;
+        private object $otherSite;
+        private object $currentSite;
 
         public function __construct()
         {
@@ -242,6 +245,21 @@ namespace {
                 'handle' => 'default',
                 'language' => 'en',
             ];
+            $this->otherSite = (object)[
+                'handle' => 'german',
+                'language' => 'de',
+            ];
+            $this->currentSite = $this->primarySite;
+        }
+
+        public function getCurrentSite(): object
+        {
+            return $this->currentSite;
+        }
+
+        public function setCurrentSite(object $site): void
+        {
+            $this->currentSite = $site;
         }
 
         public function getPrimarySite(): object
@@ -251,7 +269,13 @@ namespace {
 
         public function getSiteByHandle(string $handle): ?object
         {
-            return $handle === $this->primarySite->handle ? $this->primarySite : null;
+            foreach ([$this->primarySite, $this->otherSite] as $site) {
+                if ($site->handle === $handle) {
+                    return $site;
+                }
+            }
+
+            return null;
         }
     }
 
@@ -354,6 +378,8 @@ namespace {
     class FixturePdf
     {
         public int $renderCount = 0;
+        public array $context = [];
+        public bool $fails = false;
         public array $codes = [];
         public mixed $order = null;
 
@@ -362,6 +388,11 @@ namespace {
             $this->renderCount++;
             $this->codes = $codes;
             $this->order = $order;
+            $this->context = [Craft::$app->getSites()->getCurrentSite()->handle, Craft::$app->language];
+
+            if ($this->fails) {
+                throw new RuntimeException('Render failed');
+            }
 
             return 'pdf-content';
         }
@@ -447,10 +478,22 @@ namespace {
     expectException('Wildcard voucher code UID', NotFoundHttpException::class, ['codeUid' => '*']);
     Craft::$app->elements->element = null;
 
-    $order = (object)[
-        'id' => 10,
-        'number' => 'order-number',
-    ];
+    $order = new class {
+        public int $id = 10;
+        public string $number = 'order-number';
+        public array $lineItems = [];
+        public ?object $orderSite = null;
+
+        public function getOrderSite(): ?object
+        {
+            return $this->orderSite;
+        }
+
+        public function getShortNumber(): string
+        {
+            return $this->number;
+        }
+    };
     Commerce::$instance->orders->order = $order;
 
     $renderCount = GiftVoucher::$plugin->pdf->renderCount;
@@ -518,6 +561,37 @@ namespace {
     check('Plain output remains available', download(['codeUid' => 'manual-code-uid', 'format' => 'plain']) === 'pdf-content');
     check('Inline downloads retain their response option', download(['codeUid' => 'manual-code-uid', 'attach' => true])->options['inline'] === true);
 
+    // Links go through the primary site and name the order's site, which the voucher's content has to come from.
+    $sites = Craft::$app->getSites();
+    $german = $sites->getSiteByHandle('german');
+    $primary = $sites->getPrimarySite();
+    $pdf = GiftVoucher::$plugin->pdf;
+    foreach ([
+        'names another site' => [$primary, 'german', ['german', 'de']],
+        'names the primary site from another site' => [$german, 'default', ['default', 'en']],
+        'names an unknown site' => [$primary, 'unknown', ['default', 'en']],
+        'has no site' => [$primary, null, ['default', 'en']],
+        'has no site and is opened on another site' => [$german, null, ['german', 'en']],
+    ] as $label => [$currentSite, $handle, $expectedContext]) {
+        $sites->setCurrentSite($currentSite);
+        Craft::$app->language = $currentSite->language;
+        download(array_filter(['number' => 'order-number', 'site' => $handle]));
+        check("A link that {$label} renders with the right site and language", $pdf->context === $expectedContext);
+        check("A link that {$label} leaves the site and language as they were", $sites->getCurrentSite() === $currentSite && Craft::$app->language === $currentSite->language);
+    }
+
+    $sites->setCurrentSite($primary);
+    Craft::$app->language = $primary->language;
+    $pdf->fails = true;
+    try {
+        download(['number' => 'order-number', 'site' => 'german']);
+        $failed = false;
+    } catch (RuntimeException) {
+        $failed = true;
+    }
+    $pdf->fails = false;
+    check('A failed render still restores the site and language', $failed && $sites->getCurrentSite() === $primary && Craft::$app->language === 'en');
+
     $order->lineItems = [(object)[
         'type' => \craft\commerce\enums\LineItemType::Purchasable,
         'purchasable' => new \verbb\giftvoucher\elements\Voucher(),
@@ -555,4 +629,49 @@ namespace {
 
         check('Email attachment temporary file is removed', !file_exists($event->craftEmail->path));
     }
+
+    // Commerce switches to the email's site itself from 5.5. Before that it only switches the language.
+    $oldEmail = (object)['uid' => 'email-uid', 'name' => 'Order email'];
+    $newEmail = new class {
+        public string $uid = 'email-uid';
+        public string $name = 'Order email';
+
+        public function getRenderSite(): void
+        {
+        }
+    };
+    foreach ([
+        'Commerce 5.4 and earlier uses the order’s site' => [$oldEmail, $german, ['german', 'fr']],
+        'Commerce 5.4 and earlier without an order site stays on the current site' => [$oldEmail, null, ['default', 'fr']],
+        'Commerce 5.5 and later keeps the site it chose' => [$newEmail, $german, ['default', 'fr']],
+    ] as $label => [$email, $orderSite, $expectedContext]) {
+        foreach ([false, true] as $fails) {
+            $sites->setCurrentSite($primary);
+            Craft::$app->language = 'fr';
+            $order->orderSite = $orderSite;
+            $pdf->fails = $fails;
+            $event = new \craft\commerce\events\MailEvent();
+            $event->order = $order;
+            $event->commerceEmail = $email;
+            $event->craftEmail = new class {
+                public function attach(string $path, array $options): void
+                {
+                }
+            };
+            $vouchers = new Vouchers();
+            $name = 'Email attachment: ' . $label . ($fails ? ', when it fails to render' : '');
+
+            try {
+                $vouchers->onBeforeSendEmail($event);
+            } catch (Throwable) {
+                // The stand-in for the plugin's log throws.
+            } finally {
+                $vouchers->onAfterSendEmail($event);
+            }
+
+            check($name, $pdf->context === $expectedContext);
+            check($name . ' (site and language put back)', $sites->getCurrentSite() === $primary && Craft::$app->language === 'fr');
+        }
+    }
+    $pdf->fails = false;
 }

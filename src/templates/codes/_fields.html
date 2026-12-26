@@ -85,8 +85,10 @@
                 {% set order = reservation.order %}
                 <tr>
                     <td>
-                        {% if order %}
+                        {% if order and canView(order) %}
                             {{ order.getLink() | raw }}
+                        {% elseif order %}
+                            {{ order }}
                         {% else %}
                             {{ reservation.orderNumber }}
                         {% endif %}
@@ -140,8 +142,10 @@
                 {% set order = redemption.getOrder() %}
                 <tr>
                     <td>
-                        {% if order %}
+                        {% if order and canView(order) %}
                             {{ order.getLink() | raw }}
+                        {% elseif order %}
+                            {{ order }}
                         {% else %}
                             {{ 'No order' | t('gift-voucher') }}
                         {% endif %}

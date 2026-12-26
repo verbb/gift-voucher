@@ -122,7 +122,7 @@ The tax category Commerce uses when calculating tax on this voucher.
 
 **Type:** `int|null`
 
-The ID of the shipping category Commerce uses when calculating shipping for this voucher.
+The ID of the shipping category selected for this voucher. In another store, Commerce uses that store’s category with the same handle, so use `shippingCategory` to get the one that applies.
 :::
 
 ::: reference

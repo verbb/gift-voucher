@@ -12,15 +12,41 @@ use craft\db\Query;
 use craft\helpers\Db;
 
 use craft\commerce\Plugin as Commerce;
+use craft\commerce\adjusters\Discount as DiscountAdjuster;
 use craft\commerce\base\AdjusterInterface;
 use craft\commerce\db\Table;
 use craft\commerce\elements\Order;
+use craft\commerce\helpers\Currency;
+use craft\commerce\models\Discount;
 use craft\commerce\models\OrderAdjustment;
+use craft\commerce\models\Store;
+use craft\commerce\records\TaxRate;
 
 use DateTime;
 
 class GiftVoucherAdjuster extends Component implements AdjusterInterface
 {
+    // Static Methods
+    // =========================================================================
+
+    /**
+     * The least an order can cost, however much its vouchers cover. With the Shipping strategy for the minimum total
+     * price, Commerce always charges at least the shipping cost, so any more from a voucher would be lost.
+     */
+    public static function getMinimumTotal(Order $order): float
+    {
+        if ($order->getStore()->getMinimumTotalPriceStrategy() !== Store::MINIMUM_TOTAL_PRICE_STRATEGY_SHIPPING) {
+            return 0;
+        }
+
+        // Commerce 5.1 doesn't round the shipping it adds up, and `Currency::round()` throws on the tiny amounts that can
+        // leave.
+        $decimals = Commerce::getInstance()->getCurrencies()->getSubunitFor($order->currency);
+
+        return max(round($order->getTotalShippingCost(), $decimals), 0);
+    }
+
+
     // Constants
     // =========================================================================
 
@@ -43,13 +69,14 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
 
         $settings = GiftVoucher::$plugin->getSettings();
 
-        if ($settings->includeShipping) {
-            $this->_orderTotal = $order->getTotalPrice();
-        } else {
-            $this->_orderTotal = $this->_getItemTotalWithoutShipping($order);
+        // Vouchers can't cover more than the amount they can take off the price
+        $this->_orderTotal = Currency::round($order->getTotal() - self::getMinimumTotal($order), $order->currency);
+
+        if (!$settings->includeShipping) {
+            $this->_orderTotal = min($this->_orderTotal, $this->_getItemTotalWithoutShipping($order));
         }
 
-        $this->_orderTotal = $this->_removeRemainder($this->_orderTotal, $order);
+        $this->_orderTotal = $this->_removeRemainder(max($this->_orderTotal, 0), $order);
 
         // Code storage controls the cart UI; durable reservations protect the value once payment starts.
         $giftVoucherCodes = GiftVoucher::$plugin->getCodeStorage()->getCodeKeys($order);
@@ -100,7 +127,7 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
 
                 $discount = $discounts->firstWhere('id', $coupon['discountId']);
 
-                if ($discount && $discount->stopProcessing) {
+                if ($discount && $discount->stopProcessing && $this->_isDiscountApplied($order, $discount)) {
                     return [];
                 }
             }
@@ -128,8 +155,8 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
 
     private function _getAdjustment(Order $order, Code $voucherCode): bool|OrderAdjustment
     {
-        // If no attached voucher, discard
-        if (!$voucherCode->getVoucher()) {
+        // If no attached voucher, or it isn't on the current site or in the order's store, discard
+        if (!GiftVoucher::$plugin->getCodes()->canUseCode($voucherCode, $order)) {
             return false;
         }
 
@@ -184,7 +211,7 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
 
         // Use the value of permanently deleted codes first, as it's the only value a reduced order can't return.
         foreach (GiftVoucher::$plugin->getReservations()->getDeletedCodeAdjustments($order) as $adjustment) {
-            $adjustment->amount = max($adjustment->amount, max($this->_orderTotal, 0) * -1);
+            $adjustment->amount = min($adjustment->amount * -1, $this->_orderTotal) * -1;
 
             $this->_orderTotal = $this->_removeRemainder($this->_orderTotal + $adjustment->amount, $order);
 
@@ -194,9 +221,11 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
         foreach (GiftVoucher::$plugin->getReservations()->getOrderCodes($order) as $orderCode) {
             $voucherCode = $orderCode['code'];
 
-            // The voucher may have been deleted since, or belong to another site.
+            // The voucher may have been deleted since, or belong to another site. Prefer the order's site, then the rest of
+            // its store, so the discount keeps the name it had at checkout.
+            $siteIds = [$order->orderSiteId, ...$order->getStore()->getSites()->filter()->pluck('id')->all()];
             $voucher = $voucherCode->voucherId
-                ? Voucher::find()->id($voucherCode->voucherId)->site('*')->unique()->preferSites([$order->orderSiteId])->status(null)->trashed(null)->one()
+                ? Voucher::find()->id($voucherCode->voucherId)->site('*')->unique()->preferSites($siteIds)->status(null)->trashed(null)->one()
                 : null;
 
             // Expiry, voucher and balance checks don't apply, as this value already left the code at checkout.
@@ -210,7 +239,7 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
             ]);
 
             // Keep the same limit as checkout, so a reduced order isn't taken below zero.
-            $adjustment->amount = min($orderCode['amount'], max($this->_orderTotal, 0)) * -1;
+            $adjustment->amount = min($orderCode['amount'], $this->_orderTotal) * -1;
 
             $this->_orderTotal = $this->_removeRemainder($this->_orderTotal + $adjustment->amount, $order);
 
@@ -220,6 +249,47 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
         return $adjustments;
     }
 
+    private function _isDiscountApplied(Order $order, Discount $discount): bool
+    {
+        // Commerce keeps a coupon on an order that doesn't meet its discount's minimums or items, and skips the discount.
+        // Look for what it took off, as a discount can also match the order and find no item it can apply to.
+        foreach ($order->getAdjustments() as $adjustment) {
+            if ($adjustment->type === DiscountAdjuster::ADJUSTMENT_TYPE && (int)($adjustment->sourceSnapshot['discountUseId'] ?? 0) === (int)$discount->id) {
+                return true;
+            }
+        }
+
+        // Free shipping leaves no adjustment, as Commerce doesn't add the shipping cost in the first place. Commerce checks
+        // for it before the order has any adjustments, so do the same, as a discount can have conditions on the totals.
+        $adjustments = $order->getAdjustments();
+        $order->setAdjustments([]);
+
+        try {
+            return $this->_hasFreeShipping($order, $discount);
+        } finally {
+            $order->setAdjustments($adjustments);
+        }
+    }
+
+    private function _hasFreeShipping(Order $order, Discount $discount): bool
+    {
+        $discountsService = Commerce::getInstance()->getDiscounts();
+
+        if ($discount->hasFreeShippingForOrder) {
+            return $order->hasShippableItems() && $discountsService->matchOrder($order, $discount);
+        }
+
+        if ($discount->hasFreeShippingForMatchingItems) {
+            foreach ($order->getLineItems() as $lineItem) {
+                if ($lineItem->getIsShippable() && $discountsService->matchLineItem($lineItem, $discount, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private function _getItemTotalWithoutShipping(Order $order): float
     {
         $itemTotal = $order->getItemTotal();
@@ -227,6 +297,16 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
         foreach ($order->getAdjustments() as $adjustment) {
             if ($adjustment->type === 'shipping' && $adjustment->lineItem) {
                 $itemTotal -= $adjustment->amount;
+            }
+
+            // A tax rate on the order's total or shipping adds its tax to the order, not to a line item.
+            if ($adjustment->type === 'tax' && !$adjustment->included && !$adjustment->lineItem) {
+                $itemTotal += $adjustment->amount;
+            }
+
+            // Commerce removes tax included in the order's total with a discount on the order, not on a line item.
+            if ($adjustment->type === 'discount' && !$adjustment->lineItem && ($adjustment->sourceSnapshot['taxable'] ?? null) === TaxRate::TAXABLE_ORDER_TOTAL_PRICE) {
+                $itemTotal += $adjustment->amount;
             }
         }
 

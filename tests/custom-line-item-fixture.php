@@ -1,7 +1,8 @@
 <?php
 // Run against a development Craft application with Commerce 5.1+ and Gift Voucher installed.
 // Checks that the template helpers and the Klaviyo Connect handler skip Commerce custom line items, which have no
-// purchasable. The order is built in memory and never saved.
+// purchasable, and that a voucher's PDF URL and the PDF events take an option. The order is built in memory and never
+// saved.
 $craftPath = getenv('GIFT_VOUCHER_TEST_CRAFT');
 $voucherId = (int)getenv('GIFT_VOUCHER_TEST_VOUCHER_ID');
 if (!$craftPath || !$voucherId) {
@@ -14,6 +15,7 @@ use craft\commerce\Plugin as Commerce;
 use craft\commerce\elements\Order;
 use craft\commerce\enums\LineItemType;
 use fostercommerce\klaviyoconnect\events\AddLineItemCustomPropertiesEvent;
+use verbb\giftvoucher\events\PdfEvent;
 use verbb\giftvoucher\integrations\klaviyoconnect\KlaviyoConnect;
 use verbb\giftvoucher\variables\GiftVoucherVariable;
 
@@ -42,6 +44,9 @@ $order->setLineItems([$voucherItem, $customItem]);
 $variable = new GiftVoucherVariable();
 check('A voucher line item is a voucher', $variable->isVoucher($voucherItem));
 check('A voucher line item has a PDF URL', $variable->getPdfUrl($voucherItem) !== null);
+check('A voucher passes its option to the PDF URL', str_contains($voucherItem->getPurchasable()->getPdfUrl($voucherItem, 'print'), 'option=print'));
+check('A voucher PDF URL has no option unless one is given', !str_contains($voucherItem->getPurchasable()->getPdfUrl($voucherItem), 'option='));
+check('The PDF events take an option that isn’t text', (new PdfEvent(['option' => ['size' => 'a4']]))->option === ['size' => 'a4']);
 check('A custom line item is not a voucher', !$variable->isVoucher($customItem));
 check('A custom line item has no PDF URL', $variable->getPdfUrl($customItem) === null);
 

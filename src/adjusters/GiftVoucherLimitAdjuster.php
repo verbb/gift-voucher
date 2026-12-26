@@ -8,7 +8,8 @@ use craft\commerce\elements\Order;
 use craft\commerce\helpers\Currency;
 
 /**
- * Runs after every other adjuster and trims voucher adjustments that would leave the order total below zero.
+ * Runs after every other adjuster and trims voucher adjustments that would leave the order total below the least the
+ * customer can pay, which is zero, or the shipping cost with Commerce's Shipping strategy for the minimum total price.
  *
  * The voucher adjuster sizes each voucher against the order total at the point it runs. With the default `beforeTax`
  * placement, Commerce's tax adjuster runs afterwards and can still lower the total, for example by removing included
@@ -22,8 +23,8 @@ class GiftVoucherLimitAdjuster extends Component implements AdjusterInterface
 
     public function adjust(Order $order): array
     {
-        // Use the raw total, as the store's minimum total price strategy would hide a negative total.
-        $excess = Currency::round($order->getTotal() * -1, $order->currency);
+        // Use the raw total, as the total price never shows an amount below the store's minimum.
+        $excess = Currency::round(GiftVoucherAdjuster::getMinimumTotal($order) - $order->getTotal(), $order->currency);
 
         if ($excess <= 0) {
             return [];

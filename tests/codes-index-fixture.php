@@ -75,6 +75,9 @@ try {
     }
     $codeIds[] = $code->id;
 
+    // Only someone who can open orders gets links to them.
+    Craft::$app->getUser()->setIdentity(new craft\elements\User(['admin' => true]));
+
     // Prepare the query for the Order column the way the element index does, then render the column.
     [$html, $queries] = $orderQueries(static function() use ($codeIds): array {
         $query = Code::find()->id($codeIds)->status(null)->orderBy(['elements.id' => SORT_ASC]);
