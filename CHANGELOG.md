@@ -4,6 +4,7 @@
 
 ### Changed
 - Reducing a completed order now returns the voucher value it no longer uses to the code, and lowers the redemption to match, when the order is recalculated and saved. Orders already reduced on 4.2.0 are updated the next time they're recalculated and saved, so if you've raised a code's balance by hand for one of those orders, check it afterwards. ([#157](https://github.com/verbb/gift-voucher/issues/157))
+- Updated Plugin Kit to 2.6.1 and the frontend build toolchain to Vite 8.3.8.
 
 ### Fixed
 - Fixed payments being refused on a completed order that had been reduced below the voucher amount redeemed on it. ([#157](https://github.com/verbb/gift-voucher/issues/157))
