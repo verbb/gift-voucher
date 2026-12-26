@@ -8,6 +8,9 @@ use verbb\giftvoucher\events\BulkGenerateCodesEvent;
 
 use Craft;
 use craft\base\Element;
+use craft\base\FieldLayoutComponent;
+use craft\fieldlayoutelements\CustomField;
+use craft\fields\conditions\FieldConditionRuleInterface;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Localization;
 use craft\helpers\UrlHelper;
@@ -52,11 +55,12 @@ class CodesController extends Controller
             }
         }
 
+        // Only show the tabs and fields that apply to the code as it was last saved. The page doesn't refresh them when the voucher changes.
+        $variables['fieldTabs'] = $this->_getFieldTabs($code);
         $variables['tabs'] = [];
-        $tabs = $code->getFieldLayout()->getTabs();
 
         // prepend the first tab as general setting in case there are no field layout tabs
-        if (empty($tabs) === false) {
+        if ($variables['fieldTabs']) {
             $variables['tabs']['general'] = [
                 // TODO: Maybe There is a better wording for it ¯\_(ツ)_/¯
                 'label' => Craft::t('app', 'Settings'),
@@ -66,28 +70,20 @@ class CodesController extends Controller
         }
 
         // include each field layout tab
-        foreach ($code->getFieldLayout()->getTabs() as $tab) {
-            // Do any of the fields on this tab have errors?
-            $hasErrors = false;
-
-            // check if there are any errors for this tab
-            if ($tab->hasErrors()) {
-                foreach ($tab->getCustomFields() as $field) {
-                    if ($hasErrors = $code->hasErrors($field->handle . '.*')) {
-                        break;
-                    }
-                }
-            }
+        foreach ($variables['fieldTabs'] as $fieldTab) {
+            $tab = $fieldTab['tab'];
 
             $variables['tabs'][$tab->getHtmlId()] = [
                 'label' => Craft::t('site', $tab->name),
                 'url' => '#' . $tab->getHtmlId(),
-                'class' => $hasErrors ? 'error' : null,
+                'class' => $tab->elementHasErrors($code) ? 'error' : null,
             ];
         }
 
         $variables['title'] = $code->id ? (string)$code : Craft::t('gift-voucher', 'Create a new Code');
         $variables['code'] = $code;
+        // The code can hold an amount that hasn't been saved, so the balance the page was loaded with is kept separately
+        $variables['loadedAmount'] = Craft::$app->getUrlManager()->getRouteParams()['loadedAmount'] ?? $code->currentAmount;
         $variables['voucherElementType'] = Voucher::class;
         $variables['continueEditingUrl'] = 'gift-voucher/codes/{id}';
 
@@ -118,12 +114,34 @@ class CodesController extends Controller
             $code->voucherId = null;
         }
 
-        $code->id = (int)$this->request->getBodyParam('codeId');
         $code->enabled = (bool)$this->request->getBodyParam('enabled');
         $code->expiryDate = (($date = $this->request->getParam('expiryDate')) !== false ? (DateTimeHelper::toDateTime($date) ?: null) : $code->expiryDate);
 
         $originalAmount = $this->_normalizeAmount($this->request->getBodyParam('originalAmount'));
         $currentAmount = $this->_normalizeAmount($this->request->getBodyParam('currentAmount'));
+        $loadedAmount = $this->_normalizeAmount($this->request->getBodyParam('loadedAmount'));
+
+        // Customers can redeem a code while its page is open, so check the posted amount against the balance the page was
+        // loaded with. Requests that don't include that balance save their amount as they always have.
+        $storedAmount = $codeId ? (float)$code->currentAmount : null;
+
+        if ($storedAmount !== null && is_float($currentAmount) && is_float($loadedAmount)) {
+            if ($this->_amountsMatch($currentAmount, $loadedAmount)) {
+                // The amount wasn't edited, so keep the balance as it is now
+                $currentAmount = $storedAmount;
+            } elseif (!$this->_amountsMatch($loadedAmount, $storedAmount) && !$this->_amountsMatch($currentAmount, $storedAmount)) {
+                $code->addError('currentAmount', Craft::t('gift-voucher', 'The current amount changed to {amount} while this page was open. Check the amount you want and save again.', [
+                    'amount' => Craft::$app->getFormatter()->asDecimal($storedAmount),
+                ]));
+            }
+
+            // If the page is shown again, staff have now seen this balance
+            $loadedAmount = $storedAmount;
+        }
+
+        // Without a balance from the page, use the stored one. An amount shown again after an error would otherwise look unedited.
+        $loadedAmount = is_float($loadedAmount) ? $loadedAmount : $storedAmount;
+
         $code->originalAmount = $originalAmount === false ? null : $originalAmount;
         $code->currentAmount = $currentAmount === false ? null : $currentAmount;
 
@@ -144,7 +162,7 @@ class CodesController extends Controller
 
         if ($code->hasErrors()) {
             Craft::$app->getSession()->setError(Craft::t('gift-voucher', 'Couldn’t save code.'));
-            Craft::$app->getUrlManager()->setRouteParams(['code' => $code]);
+            Craft::$app->getUrlManager()->setRouteParams(['code' => $code, 'loadedAmount' => $loadedAmount]);
 
             return null;
         }
@@ -155,7 +173,7 @@ class CodesController extends Controller
         // Save it
         if (!Craft::$app->getElements()->saveElement($code)) {
             Craft::$app->getSession()->setError(Craft::t('gift-voucher', 'Couldn’t save code.'));
-            Craft::$app->getUrlManager()->setRouteParams(['code' => $code]);
+            Craft::$app->getUrlManager()->setRouteParams(['code' => $code, 'loadedAmount' => $loadedAmount]);
 
             return null;
         }
@@ -273,7 +291,8 @@ class CodesController extends Controller
 
         if (!empty($voucherIds) && is_array($voucherIds)) {
             $voucherId = reset($voucherIds);
-            $voucher = GiftVoucher::$plugin->getVouchers()->getVoucherById($voucherId);
+            // The page has a site menu, so the voucher might not be on the primary site.
+            $voucher = GiftVoucher::$plugin->getVouchers()->getVoucherById($voucherId, '*');
         }
 
         $expiryDate = $this->request->getBodyParam('expiryDate') ? (DateTimeHelper::toDateTime($this->request->getBodyParam('expiryDate')) ?: null) : null;
@@ -344,6 +363,75 @@ class CodesController extends Controller
     // =========================================================================
 
     /**
+     * Returns the code's field layout tabs with the elements to show on each, following the same conditions as Craft's own edit pages.
+     */
+    private function _getFieldTabs(Code $code): array
+    {
+        // A new code doesn't have a voucher until one is picked on the page, so there's nothing to check element conditions
+        // against yet. Without an element, Craft only checks the conditions about the current user.
+        $element = $code->id || $code->voucherId ? $code : null;
+        $fieldTabs = [];
+
+        foreach ($code->getFieldLayout()->getTabs() as $tab) {
+            if (!$this->_showInForm($tab, $element)) {
+                continue;
+            }
+
+            $layoutElements = [];
+
+            foreach ($tab->getElements() as $layoutElement) {
+                if ($this->_showInForm($layoutElement, $element)) {
+                    $layoutElements[] = [
+                        'element' => $layoutElement,
+                        // Craft 5.7 added conditions for whether a field can be edited
+                        'static' => $layoutElement instanceof CustomField && method_exists($layoutElement, 'editable') && !$layoutElement->editable($element),
+                    ];
+                }
+            }
+
+            if ($layoutElements) {
+                $fieldTabs[] = [
+                    'tab' => $tab,
+                    'layoutElements' => $layoutElements,
+                ];
+            }
+        }
+
+        return $fieldTabs;
+    }
+
+    /**
+     * Returns whether to show a field layout tab or element. One that's only hidden by the value of another field on the code is shown,
+     * because staff can change both in one go and Craft checks the conditions again as it sets each value.
+     */
+    private function _showInForm(FieldLayoutComponent $component, ?Code $element): bool
+    {
+        // Craft doesn't check conditions for anything saved without a UID
+        if (!isset($component->uid) || $component->showInForm($element)) {
+            return true;
+        }
+
+        // Without an element, this only checks the conditions about the current user
+        if (!$component->showInForm()) {
+            return false;
+        }
+
+        $hiddenByField = false;
+
+        foreach ($component->getElementCondition()?->getConditionRules() ?? [] as $rule) {
+            if (!$rule->matchElement($element)) {
+                if (!$rule instanceof FieldConditionRuleInterface) {
+                    return false;
+                }
+
+                $hiddenByField = true;
+            }
+        }
+
+        return $hiddenByField;
+    }
+
+    /**
      * Amounts are entered in the user's formatting locale, the same way voucher prices are.
      * Returns null for a blank amount and false for input that isn't a number.
      */
@@ -370,6 +458,11 @@ class CodesController extends Controller
         }
 
         return (float)$value;
+    }
+
+    private function _amountsMatch(float $first, float $second): bool
+    {
+        return abs(round($first - $second, 2)) < 0.01;
     }
 
     private function _getAmountError(float|false|null $amount): ?string

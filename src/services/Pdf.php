@@ -8,6 +8,7 @@ use verbb\giftvoucher\events\PdfRenderOptionsEvent;
 
 use Craft;
 use craft\helpers\FileHelper;
+use craft\helpers\StringHelper;
 use craft\helpers\UrlHelper;
 use craft\web\View;
 
@@ -15,6 +16,7 @@ use craft\commerce\elements\Order;
 use craft\commerce\models\LineItem;
 
 use Dompdf\Dompdf;
+use Dompdf\FontMetrics;
 use Dompdf\Options;
 
 use yii\base\Component;
@@ -29,6 +31,12 @@ class Pdf extends Component
     public const EVENT_BEFORE_RENDER_PDF = 'beforeRenderPdf';
     public const EVENT_AFTER_RENDER_PDF = 'afterRenderPdf';
     public const EVENT_MODIFY_RENDER_OPTIONS = 'modifyRenderOptions';
+
+
+    // Properties
+    // =========================================================================
+
+    private ?string $_tempFontDir = null;
 
 
     // Public Methods
@@ -170,6 +178,7 @@ class Pdf extends Component
         $isRemoteEnabled = $settings->pdfAllowRemoteImages;
 
         $options = new Options();
+        $defaultFontDir = $options->getFontDir();
         $options->setTempDir($dompdfTempDir);
         $options->setFontCache($dompdfFontCache);
         $options->setLogOutputFile($dompdfLogFile);
@@ -182,8 +191,22 @@ class Pdf extends Component
             ]));
         }
 
-        // Set the options
-        $dompdf->setOptions($options);
+        // Dompdf saves a template's own fonts in its folder in `vendor`, which some hosts don't let PHP write to. Leave the
+        // folder alone when it already has saved fonts, as templates can use those by name.
+        if (
+            $options->getFontDir() === $defaultFontDir &&
+            !is_writable($defaultFontDir) &&
+            !file_exists($defaultFontDir . DIRECTORY_SEPARATOR . FontMetrics::USER_FONTS_FILE)
+        ) {
+            $tempFontDir = $this->_getTempFontDir($dompdfTempDir);
+            $options->setFontDir($tempFontDir);
+            $options->setFontCache($tempFontDir);
+
+            // Start again with these options, as Dompdf 3.1.1 to 3.1.4 lose a new font when the options are set later.
+            $dompdf = new Dompdf($options);
+        } else {
+            $dompdf->setOptions($options);
+        }
 
         // Paper Size and Orientation
         $pdfPaperSize = $settings->pdfPaperSize;
@@ -209,5 +232,29 @@ class Pdf extends Component
         $this->trigger(self::EVENT_AFTER_RENDER_PDF, $afterEvent);
 
         return $afterEvent->pdf;
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Returns a font folder that only this process uses. Dompdf saves fonts without a lock, so requests sharing a folder
+     * could read each other's half-written files. It also remembers font paths until the process ends, so the folder has
+     * to stay the same, and stay in place, for later PDFs.
+     */
+    private function _getTempFontDir(string $tempDir): string
+    {
+        if ($this->_tempFontDir === null) {
+            $tempFontDir = $tempDir . DIRECTORY_SEPARATOR . 'fonts_' . StringHelper::randomString();
+            $this->_tempFontDir = $tempFontDir;
+
+            register_shutdown_function(static fn() => FileHelper::removeDirectory($tempFontDir));
+        }
+
+        // The temp folder could have been cleared since the last PDF
+        FileHelper::createDirectory($this->_tempFontDir);
+
+        return $this->_tempFontDir;
     }
 }

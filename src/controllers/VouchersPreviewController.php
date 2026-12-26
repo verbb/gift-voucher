@@ -34,6 +34,9 @@ class VouchersPreviewController extends Controller
 
         $this->enforceVoucherPermissions($voucher);
 
+        // A preview isn't validated, and site templates expect a number, so show a blank price as 0
+        $voucher->price ??= 0;
+
         return $this->_showVoucher($voucher);
     }
 
@@ -93,6 +96,8 @@ class VouchersPreviewController extends Controller
         }
 
         if (!Craft::$app->getElements()->saveElement($voucher)) {
+            $voucher->resetGeneratedSku();
+
             if ($this->request->getAcceptsJson()) {
                 return $this->asJson([
                     'success' => false,

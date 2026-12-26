@@ -21,7 +21,7 @@ Use the following template code and add it to your cart page (ideally near the c
 </form>
 ```
 
-If successful in entering a valid gift voucher code, the users' cart will update, reflecting the discount added to their cart. From this point onwards, its treated as a [discount adjuster](https://docs.craftcms.com/commerce/v2/adjusters.html).
+If successful in entering a valid gift voucher code, the users' cart will update, reflecting the discount added to their cart. The voucher lowers the order total through its own [order adjustment](https://craftcms.com/docs/commerce/5.x/extend/adjusters.html), with the type `voucher`. It isn't one of Commerce's `discount` adjustments, so totals such as `cart.totalDiscount` don't include it. If the voucher only covers part of the order, see [how payment gateways handle the rest](docs:feature-tour/redemptions#paying-the-difference-through-a-payment-gateway).
 
 ## Submission Rate Limits
 
@@ -62,3 +62,5 @@ However, you may want to provide some feedback on the discount (coupon) and the 
     <span class="flash">{{ cart.getFirstError('couponCode') }}</span>
 {% endif %}
 ```
+
+A voucher lowers the order's total. If a coupon's discount has a **Total** or **Total Price** condition, Commerce can remove the coupon once a voucher takes the order below its minimum. For a minimum spend, use the discount's **Purchase Total** field or an **Item Subtotal** condition instead.

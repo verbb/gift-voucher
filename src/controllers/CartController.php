@@ -72,8 +72,9 @@ class CartController extends BaseFrontEndController
         }
 
         if ($error) {
-            // Check to see if it's a Coupon code
-            $isCouponCode = Commerce::getInstance()->getDiscounts()->getDiscountByCode($voucherCode);
+            // Check to see if it's a Coupon code. Without a store, Commerce uses the current site's, which in the control panel
+            // is the primary site's store, whichever store the order belongs to.
+            $isCouponCode = Commerce::getInstance()->getDiscounts()->getDiscountByCode($voucherCode, $this->_cart->storeId);
 
             if ($isCouponCode) {
                 $couponError = '';

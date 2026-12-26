@@ -50,6 +50,13 @@ class OrderVouchersController extends CartController
             throw new ForbiddenHttpException('You are not authorized to manage vouchers for this order.');
         }
 
+        // Commerce stops recalculating a cart once it's paid, and leaves it that way if the order then fails to complete, so its
+        // discount wouldn't follow the codes. The customer may have paid for its items already, so this keeps their prices.
+        // Completed orders are refused above.
+        if ($order->getRecalculationMode() === Order::RECALCULATION_MODE_NONE) {
+            $order->setRecalculationMode(Order::RECALCULATION_MODE_ADJUSTMENTS_ONLY);
+        }
+
         return $order;
     }
 

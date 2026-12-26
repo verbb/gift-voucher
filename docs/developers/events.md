@@ -43,7 +43,7 @@ Event::on(Pdf::class, Pdf::EVENT_AFTER_RENDER_PDF, function(PdfEvent $event) {
 ### The `modifyRenderOptions` Event
 The event that is triggered before Gift Voucher passes its render options to Dompdf.
 
-`$event->options` is a `Dompdf\Options` object, already set up with Gift Voucher’s temp and font folders and its remote image setting. Change it in place to adjust how Dompdf renders the PDF.
+`$event->options` is a `Dompdf\Options` object, already set up with Gift Voucher’s temp and font cache folders and its remote image setting. Change it in place to adjust how Dompdf renders the PDF.
 
 ```php
 use verbb\giftvoucher\events\PdfRenderOptionsEvent;
@@ -94,7 +94,7 @@ Event::on(Voucher::class, Voucher::EVENT_AFTER_SAVE, function(ModelEvent $event)
 ### The `beforeCaptureVoucherSnapshot` Event
 The event that is triggered before a voucher’s data is captured for a line item snapshot.
 
-When a voucher is added to a Commerce order, Commerce stores a snapshot of it on the line item. Gift Voucher includes the voucher’s attributes but not its custom fields by default. Add custom field handles to `$event->fields` to include those fields.
+When a voucher is added to a Commerce order, Commerce stores a snapshot of it on the line item. Gift Voucher includes the voucher’s attributes but not its custom fields by default. Add the handles of fields with plain values, such as Plain Text or Number fields, to `$event->fields` to include them. Relation fields, such as Assets or Entries fields, would be stored as the settings of a query instead of the elements they select. Use the [afterCaptureVoucherSnapshot](#the-aftercapturevouchersnapshot-event) event to store what you need from those.
 
 ```php
 use verbb\giftvoucher\elements\Voucher;
@@ -103,14 +103,14 @@ use yii\base\Event;
 
 Event::on(Voucher::class, Voucher::EVENT_BEFORE_CAPTURE_VOUCHER_SNAPSHOT, function(CustomizeVoucherSnapshotFieldsEvent $event) {
     $voucher = $event->voucher;
-    $event->fields[] = 'voucherImage';
+    $event->fields[] = 'voucherTerms';
 });
 ```
 
 ### The `afterCaptureVoucherSnapshot` Event
 The event that is triggered after a voucher’s data is captured for a line item snapshot.
 
-`$event->fieldData` holds the captured voucher data. Listeners can add to it, change it or remove values before it’s stored.
+`$event->fieldData` holds the captured voucher data. Listeners can add to it, change it or remove values before it’s stored. The exceptions are `type`, `price`, `sku`, `description`, `purchasableId`, `cpEditUrl`, `options` and `sales`, which are always set after this event.
 
 ```php
 use verbb\giftvoucher\elements\Voucher;
@@ -120,8 +120,8 @@ use yii\base\Event;
 Event::on(Voucher::class, Voucher::EVENT_AFTER_CAPTURE_VOUCHER_SNAPSHOT, function(CustomizeVoucherSnapshotDataEvent $event) {
     $voucher = $event->voucher;
 
-    // Don't store the voucher's SKU
-    unset($event->fieldData['sku']);
+    // Store the ID of the image selected in the voucher's "voucherImage" Assets field, or `null` if there isn't one
+    $event->fieldData['voucherImageId'] = $voucher->voucherImage?->one()?->id;
 });
 ```
 
@@ -129,6 +129,8 @@ Event::on(Voucher::class, Voucher::EVENT_AFTER_CAPTURE_VOUCHER_SNAPSHOT, functio
 The event that is triggered after Gift Voucher calculates the discounts that applied voucher codes make to an order, before they’re returned to Commerce.
 
 `$event->order` is the order, `$event->giftVoucherCodes` holds the applied codes and `$event->adjustments` holds the Commerce adjustments. Listeners can change or remove adjustments. Set `$event->isValid` to `false` to apply no voucher discounts for this calculation. The codes stay applied to the order.
+
+This event is only triggered for carts. When a completed order is recalculated, its vouchers are rebuilt from the value it redeemed.
 
 ```php
 use verbb\giftvoucher\adjusters\GiftVoucherAdjuster;
@@ -181,7 +183,7 @@ Event::on(VoucherTypes::class, VoucherTypes::EVENT_AFTER_SAVE_VOUCHERTYPE, funct
 ### The `beforeGenerateCodeKey` Event
 The event that is triggered before Gift Voucher generates the key for a new code, which is the code customers enter at checkout.
 
-Set `$event->codeKey` to use your own key instead of a generated one. `$event->code` is the code being created. Gift Voucher uses your key as-is, so make sure it’s unique.
+Set `$event->codeKey` to use your own key instead of a generated one. `$event->code` is the code being created. Gift Voucher uses your key as-is, so make sure it’s unique. `isCodeKeyUnique()` returns `false` for any key that belongs to another code, including a code that’s disabled or in the trash, so try a different key each time.
 
 ```php
 use verbb\giftvoucher\elements\Code;

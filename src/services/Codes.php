@@ -27,6 +27,7 @@ use craft\commerce\queue\jobs\SendEmail;
 use yii\base\ActionEvent;
 use yii\base\Component;
 use yii\base\Event;
+use yii\base\Exception;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
 use yii\queue\ExecEvent;
@@ -49,6 +50,13 @@ class Codes extends Component
     public const EVENT_POPULATE_CODE_FROM_LINE_ITEM = 'populateCodeFromLineItem';
 
     public const CONFIG_FIELDLAYOUT_KEY = 'giftVoucher.codes.fieldLayouts';
+
+
+    // Properties
+    // =========================================================================
+
+    private array $_usedCodeKeys = [];
+    private int $_repeatedCodeKeys = 0;
 
 
     // Public Methods
@@ -146,7 +154,26 @@ class Codes extends Component
 
     public function isCodeKeyUnique(string $codeKey): bool
     {
-        return !CodeHelper::isCodeKeyUsed($codeKey);
+        if (!CodeHelper::isCodeKeyUsed($codeKey)) {
+            $this->_usedCodeKeys = [];
+            $this->_repeatedCodeKeys = 0;
+
+            return true;
+        }
+
+        // Keys are generated in a loop until one is unique. When the loop only comes back to keys that are used, it never
+        // ends and the customer's checkout hangs, so stop it. A loop that still finds new keys to try can carry on.
+        if (!isset($this->_usedCodeKeys[$codeKey])) {
+            $this->_usedCodeKeys[$codeKey] = true;
+            $this->_repeatedCodeKeys = 0;
+        } elseif (++$this->_repeatedCodeKeys >= max(1000, count($this->_usedCodeKeys) * 20)) {
+            $this->_usedCodeKeys = [];
+            $this->_repeatedCodeKeys = 0;
+
+            throw new Exception('Unable to find an unused code key. Every key that was tried belongs to another code, which can be disabled or in the trash.');
+        }
+
+        return false;
     }
 
     /**

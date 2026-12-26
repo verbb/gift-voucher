@@ -20,21 +20,39 @@ Craft.GiftVoucher.CpAddVoucher = Garnish.Base.extend({
     init: function(orderId) {
         this.orderId = orderId;
 
-        // Find the settings menubtn, and add a new option to it
-        var $menubtn = $('.menubtn[data-icon="settings"]').data('menubtn');
+        // Commerce can create its settings menu after this runs, and can later redraw the menu without our option. So add the
+        // option as the menu opens, whenever it isn't there.
+        Garnish.on(Garnish.CustomSelect, 'show', (ev) => {
+            const menu = ev.target;
 
-        if ($menubtn) {
-            var $newOption = $('<li><a data-action="gift-vouchers">' + Craft.t('gift-voucher', 'Manage gift vouchers') + '</a></li>');
+            if (menu.$anchor && menu.$anchor.is('#order-save .menubtn[data-icon="settings"]')) {
+                this._addOption(menu);
+            }
+        });
+    },
 
-            // Add the option to the menubtn
-            $menubtn.menu.addOptions($newOption.children());
+    _addOption: function(menu) {
+        const selector = '[data-action="gift-vouchers"]';
+        const $list = menu.$container.children('ul').first();
 
-            // Add it to the DOM
-            $newOption.prependTo($menubtn.menu.$container.children().first());
-
-            // Hijack the event
-            $menubtn.menu.on('optionselect', $.proxy(this, '_handleMenuBtn'));
+        if (!$list.length || menu.$container.find(selector).length) {
+            return;
         }
+
+        // The menu still knows about an option that was redrawn away, so put that one back instead of adding another
+        let $option = menu.$options.filter(selector);
+
+        if ($option.length) {
+            $option.parent().prependTo($list);
+        } else {
+            $option = $('<li><a data-action="gift-vouchers">' + Craft.t('gift-voucher', 'Manage gift vouchers') + '</a></li>').prependTo($list).children();
+
+            menu.addOptions($option);
+            menu.on('optionselect', $.proxy(this, '_handleMenuBtn'));
+        }
+
+        // The menu was placed before it had this option
+        menu.setPositionRelativeToAnchor();
     },
 
     _handleMenuBtn: function(ev) {
@@ -49,6 +67,7 @@ Craft.GiftVoucher.CpAddVoucher = Garnish.Base.extend({
 
 Craft.GiftVoucher.GiftVouchersModal = Garnish.Modal.extend({
     orderId: null,
+    hasFadedIn: false,
 
     init: function(orderId) {
         this.orderId = orderId;
@@ -63,7 +82,9 @@ Craft.GiftVoucher.GiftVouchersModal = Garnish.Modal.extend({
 
         Craft.initUiElements(this.$form);
 
-        this.addListener(this.$cancelBtn, 'click', 'onFadeOut');
+        // Close through Garnish, so it also unlocks the page behind. `quickHide` skips the fade, as Garnish stops handling clicks
+        // while a modal fades out, and pressing Enter in the form would then submit it to the order page.
+        this.addListener(this.$cancelBtn, 'click', 'quickHide');
         this.addListener(this.$saveBtn, 'click', 'onSubmit');
 
         this.base(this.$form);
@@ -75,9 +96,30 @@ Craft.GiftVoucher.GiftVouchersModal = Garnish.Modal.extend({
         Craft.sendActionRequest('POST', 'gift-voucher/vouchers/get-modal-body', { data })
             .then((response) => {
                 this.$body.html(response.data.html);
+
+                // Garnish measures the window when it finishes fading in, which can be before its contents arrive
+                if (this.visible && this.hasFadedIn) {
+                    this.updateSizeAndPosition();
+                }
+            })
+            .catch(({response}) => {
+                // Staff who have already closed the window don't need to hear that it failed to load.
+                if (!this.visible) {
+                    return;
+                }
+
+                Craft.cp.displayError(response?.data?.message);
+
+                // Without its fields, there's nothing to do in the window.
+                this.quickHide();
             });
 
         $(this.$form).on('click', '[data-code-id]', $.proxy(this.removeCode, this));
+    },
+
+    onFadeIn() {
+        this.hasFadedIn = true;
+        this.base();
     },
 
     onFadeOut() {
@@ -104,12 +146,22 @@ Craft.GiftVoucher.GiftVouchersModal = Garnish.Modal.extend({
                 if (response.data.success) {
                     Craft.cp.displayNotice(Craft.t('gift-voucher', 'Voucher code removed.'));
 
-                    this.onFadeOut();
+                    this.quickHide();
+
+                    // Commerce saves the discounts on this page as they are if it has stopped recalculating the cart, which would
+                    // put the code's discount back. Any other page is left alone, so it keeps staff's unsaved changes.
+                    if (window.orderEdit?.data?.order?.recalculationMode === 'none') {
+                        location.reload();
+                    }
                 } else {
                     Craft.cp.displayError(response.data.error);
-                    
-                    this.$footerSpinner.addClass('hidden');
                 }
+            })
+            .catch(({response}) => {
+                Craft.cp.displayError(response?.data?.message);
+            })
+            .finally(() => {
+                this.$footerSpinner.addClass('hidden');
             });
     },
 

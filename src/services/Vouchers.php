@@ -7,13 +7,22 @@ use verbb\giftvoucher\elements\Voucher;
 
 use Craft;
 use craft\base\ElementInterface;
+use craft\db\Query;
 use craft\events\SiteEvent;
 use craft\helpers\Assets;
+use craft\helpers\Db;
 use craft\helpers\Queue;
+use craft\models\Site;
 use craft\queue\jobs\ResaveElements;
 
+use craft\commerce\Plugin as Commerce;
+use craft\commerce\db\Table;
+use craft\commerce\events\DeleteStoreEvent;
 use craft\commerce\events\MailEvent;
+use craft\commerce\helpers\ProjectConfigData;
+use craft\commerce\models\Store;
 
+use yii\base\ActionEvent;
 use yii\base\Component;
 
 use DateTime;
@@ -59,6 +68,47 @@ class Vouchers extends Component
         ];
     }
 
+    /**
+     * Moves vouchers off a store's shipping categories before Commerce deletes them with the store, which the database would refuse.
+     */
+    public function handleBeforeApplyStoreDelete(DeleteStoreEvent $event): void
+    {
+        $storeId = $event->store->id;
+
+        // Update the rows directly, as this has to include trashed vouchers and categories that Commerce has hidden.
+        $condition = ['shippingCategoryId' => (new Query())->select('id')->from(Table::SHIPPINGCATEGORIES)->where(['storeId' => $storeId])];
+
+        if (!(new Query())->from('{{%giftvoucher_vouchers}}')->where($condition)->exists()) {
+            return;
+        }
+
+        // Craft deploys deletions first, so the store that replaces this one might not exist or be the primary one yet.
+        ProjectConfigData::ensureAllStoresProcessed();
+
+        $commerce = Commerce::getInstance();
+        $shippingCategories = $commerce->getShippingCategories();
+
+        // The default category of the primary store, or of another store if the primary one can't be used
+        $newCategory = $commerce->getStores()->getAllStores()
+            ->filter(fn(Store $store): bool => $store->id !== $storeId)
+            ->sortByDesc('primary')
+            ->flatMap(fn(Store $store) => $shippingCategories->getAllShippingCategories($store->id)->sortByDesc('default'))
+            ->first();
+
+        if (!$newCategory) {
+            return;
+        }
+
+        // Keep what staff chose where the new store has a category with the same handle
+        foreach ($shippingCategories->getAllShippingCategories($storeId) as $category) {
+            if ($match = $shippingCategories->getShippingCategoryByHandle($category->handle, $newCategory->storeId)) {
+                Db::update('{{%giftvoucher_vouchers}}', ['shippingCategoryId' => $match->id], ['shippingCategoryId' => $category->id]);
+            }
+        }
+
+        Db::update('{{%giftvoucher_vouchers}}', ['shippingCategoryId' => $newCategory->id], $condition);
+    }
+
     public function afterSaveSiteHandler(SiteEvent $event): void
     {
         if ($event->isNew && isset($event->oldPrimarySiteId)) {
@@ -78,6 +128,31 @@ class Vouchers extends Component
                 ]));
             }
         }
+    }
+
+    /**
+     * Lets a voucher's Live Preview load when its site is on a different domain from the control panel. The preview sends
+     * cookies, and Craft allows any origin for it, which browsers refuse for a request with cookies.
+     */
+    public function handleAfterLivePreviewAction(ActionEvent $event): void
+    {
+        $controller = $event->sender;
+
+        // The action comes from the preview's token, so this only applies to the previews that the plugin started
+        if ($event->action->id !== 'preview' || ($controller->actionParams['previewAction'] ?? null) !== 'gift-voucher/vouchers-preview/preview-voucher') {
+            return;
+        }
+
+        $headers = $controller->response->getHeaders();
+        $origin = $controller->request->getOrigin();
+
+        // Leave a header that the site has set itself, such as with Craft's CORS filter
+        if (!$origin || $headers->get('Access-Control-Allow-Origin') !== '*' || !in_array($this->_getHost($origin), $this->_getControlPanelHosts(), true)) {
+            return;
+        }
+
+        $headers->set('Access-Control-Allow-Origin', $origin);
+        $headers->add('Vary', 'Origin');
     }
 
     public function onBeforeSendEmail(MailEvent $event): void
@@ -163,4 +238,35 @@ class Vouchers extends Component
         $this->_pdfPaths = [];
     }
 
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * The control panel has its own URL if `baseCpUrl` is set. Otherwise it's available on each site's domain.
+     */
+    private function _getControlPanelHosts(): array
+    {
+        $baseCpUrl = Craft::$app->getConfig()->getGeneral()->baseCpUrl;
+        $urls = $baseCpUrl ? [$baseCpUrl] : array_map(static fn(Site $site): ?string => $site->getBaseUrl(), Craft::$app->getSites()->getAllSites());
+
+        return array_filter(array_map(fn(?string $url): ?string => $this->_getHost((string)$url), $urls));
+    }
+
+    /**
+     * Leaves out the scheme, as a server can send visitors to HTTPS when the URL in Craft's settings still uses HTTP.
+     * Browsers send the domain in lower case and leave out a default port, which a setting might not.
+     */
+    private function _getHost(string $url): ?string
+    {
+        $parts = parse_url($url);
+
+        if (!isset($parts['host'])) {
+            return null;
+        }
+
+        $port = $parts['port'] ?? null;
+
+        return strtolower($parts['host']) . (in_array($port, [null, 80, 443], true) ? '' : ':' . $port);
+    }
 }

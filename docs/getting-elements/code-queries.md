@@ -58,7 +58,7 @@ Narrows the query results to codes created on or after a date.
 ::: code
 ```twig Twig
 {# Fetch codes created this month #}
-{% set firstDayOfMonth = date('first day of this month') %}
+{% set firstDayOfMonth = date('first day of this month midnight') %}
 
 {% set codes = craft.giftVoucher.codes()
     .after(firstDayOfMonth)
@@ -67,7 +67,7 @@ Narrows the query results to codes created on or after a date.
 
 ```php PHP
 // Fetch codes created this month
-$firstDayOfMonth = new \DateTime('first day of this month');
+$firstDayOfMonth = new \DateTime('first day of this month midnight');
 
 $codes = \verbb\giftvoucher\elements\Code::find()
     ->after($firstDayOfMonth)
@@ -111,7 +111,7 @@ Narrows the query results to codes created before a date.
 ::: code
 ```twig Twig
 {# Fetch codes created before this month #}
-{% set firstDayOfMonth = date('first day of this month') %}
+{% set firstDayOfMonth = date('first day of this month midnight') %}
 
 {% set codes = craft.giftVoucher.codes()
     .before(firstDayOfMonth)
@@ -120,7 +120,7 @@ Narrows the query results to codes created before a date.
 
 ```php PHP
 // Fetch codes created before this month
-$firstDayOfMonth = new \DateTime('first day of this month');
+$firstDayOfMonth = new \DateTime('first day of this month midnight');
 
 $codes = \verbb\giftvoucher\elements\Code::find()
     ->before($firstDayOfMonth)
@@ -169,8 +169,8 @@ Narrows the query results based on the codes’ creation dates.
 ::: code
 ```twig Twig
 {# Fetch codes created last month #}
-{% set start = date('first day of last month')|atom %}
-{% set end = date('first day of this month')|atom %}
+{% set start = date('first day of last month midnight')|atom %}
+{% set end = date('first day of this month midnight')|atom %}
 
 {% set codes = craft.giftVoucher.codes()
     .dateCreated(['and', ">= #{start}", "< #{end}"])
@@ -179,8 +179,8 @@ Narrows the query results based on the codes’ creation dates.
 
 ```php PHP
 // Fetch codes created last month
-$start = (new \DateTime('first day of last month'))->format(\DateTime::ATOM);
-$end = (new \DateTime('first day of this month'))->format(\DateTime::ATOM);
+$start = (new \DateTime('first day of last month midnight'))->format(\DateTime::ATOM);
+$end = (new \DateTime('first day of this month midnight'))->format(\DateTime::ATOM);
 
 $codes = \verbb\giftvoucher\elements\Code::find()
     ->dateCreated(['and', ">= {$start}", "< {$end}"])
@@ -232,22 +232,26 @@ Narrows the query results based on the codes’ expiry dates.
 | `'< 2026-05-01'` | that expire before 2026-05-01. |
 | `['and', '>= 2026-04-01', '< 2026-05-01']` | that expire between 2026-04-01 and 2026-05-01. |
 
+Codes that have already expired are included unless you set a lower limit. Codes without an expiry date are left out by all of these values. Customers can still use a code on its expiry date, so to get every code that hasn’t expired, use `['or', ':empty:', ">= #{date('today')|atom}"]`.
+
 ::: code
 ```twig Twig
 {# Fetch codes expiring this month #}
-{% set nextMonth = date('first day of next month')|atom %}
+{% set thisMonth = date('first day of this month midnight')|atom %}
+{% set nextMonth = date('first day of next month midnight')|atom %}
 
 {% set codes = craft.giftVoucher.codes()
-    .expiryDate("< #{nextMonth}")
+    .expiryDate(['and', ">= #{thisMonth}", "< #{nextMonth}"])
     .all() %}
 ```
 
 ```php PHP
 // Fetch codes expiring this month
-$nextMonth = (new \DateTime('first day of next month'))->format(\DateTime::ATOM);
+$thisMonth = (new \DateTime('first day of this month midnight'))->format(\DateTime::ATOM);
+$nextMonth = (new \DateTime('first day of next month midnight'))->format(\DateTime::ATOM);
 
 $codes = \verbb\giftvoucher\elements\Code::find()
-    ->expiryDate("< {$nextMonth}")
+    ->expiryDate(['and', ">= {$thisMonth}", "< {$nextMonth}"])
     ->all();
 ```
 :::

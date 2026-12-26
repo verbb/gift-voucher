@@ -121,7 +121,9 @@ try {
         $app->getUser()->setIdentity($user);
         // Craft caches the user's sites for the length of a request.
         (fn() => $this->_editableSiteIds = null)->call($app->getSites());
-        Closure::bind(static fn() => craft\helpers\Cp::$_requestedSite = null, null, craft\helpers\Cp::class)();
+        // Craft before 5.7 can't clear the site it remembers, so use the primary one there.
+        $requestedSite = (new ReflectionProperty(craft\helpers\Cp::class, '_requestedSite'))->getType()->allowsNull() ? null : $app->getSites()->getPrimarySite();
+        Closure::bind(static fn() => craft\helpers\Cp::$_requestedSite = $requestedSite, null, craft\helpers\Cp::class)();
         $response = $module->runAction($route, $params);
 
         return [$response, implode("\n", array_merge(...array_values($app->getView()->js ?: [[]])))];
@@ -157,9 +159,9 @@ try {
         check($name . ': the page shows the code to staff with Manage codes', str_contains($script, $code->codeKey));
 
         $data = ['order' => Order::find()->id($order->id)->status(null)->one()->toArray()];
-        [$response] = $run($codeStaff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => $completed ? 'none' : 'all'] + $data['order']], true);
+        [$response] = $run($codeStaff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => $completed ? 'none' : 'all'] + $data['order'] + ['notices' => []]], true);
         check($name . ': a refresh shows the code to staff with Manage codes', str_contains($encode($response->data), $code->codeKey));
-        [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => $completed ? 'none' : 'all'] + $data['order']], true);
+        [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => $completed ? 'none' : 'all'] + $data['order'] + ['notices' => []]], true);
         $page = $response->data;
         check($name . ': a refresh hides the code', !$leaks($encode($page), $code) && str_contains($encode($page), $masked));
 
@@ -168,11 +170,15 @@ try {
         check($name . ': saving keeps the stored code, its description and its amount', $stored($order) === $before);
         $plugin->getReservations()->reserveOrder(Order::find()->id($order->id)->status(null)->one());
         check($name . ': the saved voucher can still be reserved', true);
-        verbb\giftvoucher\records\Reservation::deleteAll(['orderNumber' => $order->number]);
 
+        if (!$completed) {
+            verbb\giftvoucher\records\Reservation::deleteAll(['orderNumber' => $order->number]);
+        }
+
+        // Recalculating a completed order uses the value it holds, not code storage.
         if ($completed) {
             // Recalculating builds new adjustments, which have no ID when they're posted back.
-            [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + $page['order']], true);
+            [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + $page['order'] + ['notices' => []]], true);
             $recalculated = $response->data;
             check('Recalculated order: the code is hidden', !$leaks($encode($recalculated), $code) && str_contains($encode($recalculated), $masked));
             $run($staff, $commerce, 'orders/save', [], ['orderData' => Json::encode($recalculated)]);
@@ -192,12 +198,14 @@ try {
             $run($staff, $commerce, 'orders/save', [], ['orderData' => Json::encode($forged)]);
             check('Another code can’t be put on an order by its ID', !in_array($otherCode->codeKey, array_column($stored($order), 2), true));
 
+            verbb\giftvoucher\records\Reservation::deleteAll(['orderNumber' => $order->number]);
+
             // An order whose redeemed voucher is missing gets it back from its redemption, not from its saved adjustments.
             $redeemed = $newOrder([$otherCode], true);
             $plugin->getReservations()->redeemOrder($redeemed);
             $storage->codes[$redeemed->number] = [];
             craft\helpers\Db::delete('{{%commerce_orderadjustments}}', ['orderId' => $redeemed->id]);
-            [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + Order::find()->id($redeemed->id)->status(null)->one()->toArray()], true);
+            [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + Order::find()->id($redeemed->id)->status(null)->one()->toArray() + ['notices' => []]], true);
             check('Restored voucher: the code is hidden', !$leaks($encode($response->data), $otherCode) && str_contains($encode($response->data), '••••' . substr($otherCode->codeKey, -4)));
             $run($staff, $commerce, 'orders/save', [], ['orderData' => Json::encode($response->data)]);
             check('Restored voucher: saving keeps the code', array_column($stored($redeemed), 2) === [$otherCode->codeKey] && array_column($stored($redeemed), 3) === [$otherCode->uid]);
@@ -206,7 +214,7 @@ try {
             foreach (['deleted' => static fn() => craft\helpers\Db::update('{{%elements}}', ['dateDeleted' => craft\helpers\Db::prepareDateForDb(new DateTime())], ['id' => $voucherId]), 'purged' => static fn() => craft\helpers\Db::update('{{%giftvoucher_codes}}', ['voucherId' => null], ['id' => $otherCode->id])] as $state => $remove) {
                 $remove();
                 craft\helpers\Db::delete('{{%commerce_orderadjustments}}', ['orderId' => $redeemed->id]);
-                [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + Order::find()->id($redeemed->id)->status(null)->one()->toArray()], true);
+                [$response] = $run($staff, $commerce, 'orders/refresh', [], ['order' => ['recalculationMode' => 'all'] + Order::find()->id($redeemed->id)->status(null)->one()->toArray() + ['notices' => []]], true);
                 check('Voucher ' . $state . ': the code is hidden', !$leaks($encode($response->data), $otherCode) && str_contains($encode($response->data), '••••' . substr($otherCode->codeKey, -4)));
                 $run($staff, $commerce, 'orders/save', [], ['orderData' => Json::encode($response->data)]);
                 check('Voucher ' . $state . ': saving keeps the code', array_column($stored($redeemed), 2) === [$otherCode->codeKey] && array_column($stored($redeemed), 3) === [$otherCode->uid]);

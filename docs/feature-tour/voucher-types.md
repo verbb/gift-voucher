@@ -10,12 +10,13 @@ Choose a name and stable handle first, then decide whether vouchers of this type
 - **Handle** - How you’ll refer to this voucher type in the templates.
 - **Automatic SKU Format** - What the unique auto-generated SKUs should look like, when a SKU field is submitted without a value. You can include tags that output properties, such as `{slug}` or `{myCustomField}`
 
-If you ticked **Vouchers of this type have their own URLs**, the following fields appear:
+To give vouchers of this type their own pages, fill in the **Site Settings** table for each site. Leave a site’s URI format blank if its vouchers don’t need pages.
 
-- **Voucher URL Format** - What the voucher URLs should look like. You can include tags that output voucher properties, such as `{slug}` or `{publishDate|date("Y")}`.
-- **Voucher Template** - The template to use when a voucher’s URL is requested.
+- **Voucher Type URI Format** - What the voucher URLs should look like. You can include tags that output voucher properties, such as `{slug}` or `{postDate|date("Y")}`.
+- **Template** - The template to use when a voucher’s URL is requested.
 
 Be sure to check out our [Template Guide →](docs:template-guides/single-voucher) to get started quickly to show vouchers.
+
 ## Follow a Voucher Through a Purchase
 
 For example, create a Gift Cards type and a voucher product worth 100 in your store's currency. The type defines shared fields and page settings; the voucher is the product customers purchase. Display it using the [Single Voucher template](docs:template-guides/single-voucher), add it to a cart and complete a test checkout.

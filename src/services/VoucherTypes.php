@@ -22,8 +22,10 @@ use craft\helpers\App;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Db;
 use craft\helpers\ProjectConfig as ProjectConfigHelper;
+use craft\helpers\Queue;
 use craft\helpers\StringHelper;
 use craft\models\FieldLayout;
+use craft\queue\jobs\ResaveElements;
 
 use yii\base\Component;
 use yii\base\Exception;
@@ -142,6 +144,15 @@ class VoucherTypes extends Component
             $voucherType->uid = $existingVoucherTypeRecord->uid;
         }
 
+        // Make sure every site is there. This is only checked when saving, because rebuilding project config has to accept a type that's missing one.
+        $allSiteSettings = $voucherType->getSiteSettings();
+
+        foreach (Craft::$app->getSites()->getAllSiteIds() as $siteId) {
+            if (!isset($allSiteSettings[$siteId])) {
+                throw new Exception('Tried to save a voucher type that is missing site settings');
+            }
+        }
+
         $configPath = self::CONFIG_VOUCHERTYPES_KEY . '.' . $voucherType->uid;
         Craft::$app->getProjectConfig()->set($configPath, $voucherType->getConfig());
 
@@ -165,7 +176,8 @@ class VoucherTypes extends Component
         $transaction = $db->beginTransaction();
 
         try {
-            $siteData = $data['siteSettings'];
+            // Project config leaves this out for a type with no sites, such as when its only site has been deleted
+            $siteData = $data['siteSettings'] ?? [];
 
             // Basic data
             $voucherTypeRecord = $this->_getVoucherTypeRecord($voucherTypeUid);
@@ -176,7 +188,11 @@ class VoucherTypes extends Component
             $voucherTypeRecord->name = $data['name'];
             $voucherTypeRecord->handle = $data['handle'];
             $voucherTypeRecord->skuFormat = $data['skuFormat'];
-            $voucherTypeRecord->descriptionFormat = $data['descriptionFormat'] ?? null;
+
+            // Commerce stores each voucher's description when the voucher is saved, so a new format needs them saved again
+            $descriptionFormat = $data['descriptionFormat'] ?? null;
+            $shouldResaveVouchers = !$isNewVoucherType && (string)$voucherTypeRecord->descriptionFormat !== (string)$descriptionFormat;
+            $voucherTypeRecord->descriptionFormat = $descriptionFormat;
 
             if (!empty($data['voucherFieldLayouts']) && !empty($config = reset($data['voucherFieldLayouts']))) {
                 // Save the main field layout
@@ -313,6 +329,17 @@ class VoucherTypes extends Component
         // Clear caches
         $this->_voucherTypes = null;
 
+        if ($shouldResaveVouchers) {
+            Queue::push(new ResaveElements([
+                'elementType' => Voucher::class,
+                'criteria' => [
+                    'siteId' => '*',
+                    'status' => null,
+                    'typeId' => $voucherTypeRecord->id,
+                ],
+            ]));
+        }
+
         // Fire an 'afterSaveVoucherType' event
         if ($this->hasEventHandlers(self::EVENT_AFTER_SAVE_VOUCHERTYPE)) {
             $this->trigger(self::EVENT_AFTER_SAVE_VOUCHERTYPE, new VoucherTypeEvent([
@@ -353,8 +380,10 @@ class VoucherTypes extends Component
                 Craft::$app->getElements()->deleteElement($voucher);
             }
 
-            $fieldLayoutId = $voucherTypeRecord->fieldLayoutId;
-            Craft::$app->getFields()->deleteLayoutById($fieldLayoutId);
+            // A type from project config, or from an old install, might not have a layout
+            if ($fieldLayoutId = $voucherTypeRecord->fieldLayoutId) {
+                Craft::$app->getFields()->deleteLayoutById($fieldLayoutId);
+            }
 
             $voucherTypeRecord->delete();
             $transaction->commit();
@@ -441,7 +470,13 @@ class VoucherTypes extends Component
 
             if (!$projectConfig->getIsApplyingExternalChanges() && is_array($existingVoucherTypeSettings)) {
                 foreach ($existingVoucherTypeSettings as $voucherTypeUid => $settings) {
-                    $primarySiteSettings = $settings['siteSettings'][$oldPrimarySiteUid];
+                    // A type might not be enabled for the primary site. Leave it on the sites it has, in case that's on purpose.
+                    $primarySiteSettings = $settings['siteSettings'][$oldPrimarySiteUid] ?? null;
+
+                    if ($primarySiteSettings === null) {
+                        continue;
+                    }
+
                     $configPath = self::CONFIG_VOUCHERTYPES_KEY . '.' . $voucherTypeUid . '.siteSettings.' . $event->site->uid;
                     $projectConfig->set($configPath, $primarySiteSettings);
                 }

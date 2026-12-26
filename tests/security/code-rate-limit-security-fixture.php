@@ -15,12 +15,16 @@ namespace {
 namespace craft\commerce\elements {
     class Order
     {
+        public ?int $storeId = 1;
         public array $errors = [];
         public ?string $couponCode = null;
         public function addErrors($errors): void { $this->errors += $errors; }
         public function hasErrors(): bool { return $this->errors !== []; }
         public function getErrors(): array { return $this->errors; }
         public function validate(): bool { return true; }
+        public const RECALCULATION_MODE_ALL = 'all';
+        public const RECALCULATION_MODE_NONE = 'none';
+        public function getRecalculationMode(): string { return self::RECALCULATION_MODE_ALL; }
     }
 }
 namespace craft\commerce\controllers {

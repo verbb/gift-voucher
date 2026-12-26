@@ -102,6 +102,12 @@ try {
     $adjustments = array_filter($order->getAdjustments(), static fn($adjustment): bool => $adjustment->type === 'voucher');
     check('Voucher applied alongside the custom line', count($adjustments) === 1 && (float)reset($adjustments)->amount === -20.0 && $order->getTotalPrice() > 0);
 
+    if (version_compare($commerce->getVersion(), '5.2.1', '<')) {
+        echo "Completing the order: SKIPPED, as Commerce before 5.2.1 can't complete an order with a custom line item\n";
+
+        return;
+    }
+
     $form = new DummyPaymentForm();
     $form->setAttributes(['firstName' => 'Test', 'lastName' => 'Shopper', 'number' => '4242424242424242', 'expiry' => '12/2030', 'cvv' => '123'], false);
     $redirect = null;

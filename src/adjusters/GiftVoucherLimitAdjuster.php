@@ -39,8 +39,8 @@ class GiftVoucherLimitAdjuster extends Component implements AdjusterInterface
         foreach (array_reverse($voucherAdjustments) as $adjustment) {
             $reduction = min($excess, $adjustment->amount * -1);
 
-            $adjustment->amount = Currency::round($adjustment->amount + $reduction, $order->currency);
-            $excess = Currency::round($excess - $reduction, $order->currency);
+            $adjustment->amount = $this->_round($adjustment->amount + $reduction, $order);
+            $excess = $this->_round($excess - $reduction, $order);
 
             if ($excess <= 0) {
                 break;
@@ -48,5 +48,18 @@ class GiftVoucherLimitAdjuster extends Component implements AdjusterInterface
         }
 
         return [];
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Subtracting floats can leave a tiny remainder, like 1.8E-15, which `Currency::round()` throws on. PHP's `round()`
+     * isn't used for other amounts, as it can round a float just under half a yen down where Commerce rounds it up.
+     */
+    private function _round(float $amount, Order $order): float
+    {
+        return round($amount, 4) == 0 ? 0.0 : Currency::round($amount, $order->currency);
     }
 }

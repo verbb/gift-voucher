@@ -30,6 +30,8 @@ To show vouchers in your cart, you may want to treat them differently to other p
             {% endfor %}
         </tbody>
     </table>
+
+    <button type="submit">Update Cart</button>
 </form>
 ```
 
@@ -55,8 +57,8 @@ The above shows a very simplified output of your cart items. To add special hand
 
 Here, we're checking if the line item is a Gift Voucher, and then showing some content specifically for Gift Vouchers.
 
-## Using Custom Amounts
-If you are using custom amounts for your Gift Vouchers (users can set their own price), you'll need to be mindful when updating the cart. What can happen is the custom amount can be discarded, if you are updating other line item options at the same time.
+## Updating Line Item Options
+Commerce replaces all of a line item's options when you update any of them. If your form changes one option, include the others as well, or they're removed from the cart. That applies to a custom amount and to anything you collected when the voucher was added, such as a message.
 
 For example, let's say we want to allow users to modify the "To" line item option on the cart:
 
@@ -74,7 +76,7 @@ For example, let's say we want to allow users to modify the "To" line item optio
 {% endfor %}
 ```
 
-If we update the cart with _just_ this line item option, we will lose the `amount` line item option. So, the easiest method is to include it again. You can use a `text`, `number` or `hidden` input, depending on your needs.
+This form would remove every other option, including `amount`. The easiest method is to include them all again as `hidden` inputs.
 
 ```twig
 {% for item in cart.lineItems %}
@@ -86,12 +88,14 @@ If we update the cart with _just_ this line item option, we will lose the `amoun
                 {# Allow users to update the "To" value #}
                 <input type="text" name="lineItems[{{ item.id }}][options][to]" value="{{ item.options.to ?? '' }}">
 
-                {# Include the custom amount, if one is set and the voucher is a custom-priced one #}
-                {% if item.purchasable.customAmount %}
-                    <input type="hidden" name="lineItems[{{ item.id }}][options][amount]" value="{{ item.options.amount ?? '' }}">
-                {% endif %}
+                {# Keep every other option, including the custom amount #}
+                {% for name, value in item.options|withoutKey('to') %}
+                    {{ hiddenInput("lineItems[#{item.id}][options][#{name}]", value) }}
+                {% endfor %}
             {% endif %}
         </td>
     </tr>
 {% endfor %}
 ```
+
+The loop covers options with a single value. An option that holds a list, such as a group of checkboxes, needs an input for each of its entries.

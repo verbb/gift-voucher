@@ -59,7 +59,7 @@ Narrows the query results to vouchers posted on or after a date.
 ::: code
 ```twig Twig
 {# Fetch vouchers posted this month #}
-{% set firstDayOfMonth = date('first day of this month') %}
+{% set firstDayOfMonth = date('first day of this month midnight') %}
 
 {% set vouchers = craft.giftVoucher.vouchers()
     .after(firstDayOfMonth)
@@ -68,7 +68,7 @@ Narrows the query results to vouchers posted on or after a date.
 
 ```php PHP
 // Fetch vouchers posted this month
-$firstDayOfMonth = new \DateTime('first day of this month');
+$firstDayOfMonth = new \DateTime('first day of this month midnight');
 
 $vouchers = \verbb\giftvoucher\elements\Voucher::find()
     ->after($firstDayOfMonth)
@@ -134,7 +134,7 @@ Narrows the query results to vouchers posted before a date.
 ::: code
 ```twig Twig
 {# Fetch vouchers posted before this month #}
-{% set firstDayOfMonth = date('first day of this month') %}
+{% set firstDayOfMonth = date('first day of this month midnight') %}
 
 {% set vouchers = craft.giftVoucher.vouchers()
     .before(firstDayOfMonth)
@@ -143,7 +143,7 @@ Narrows the query results to vouchers posted before a date.
 
 ```php PHP
 // Fetch vouchers posted before this month
-$firstDayOfMonth = new \DateTime('first day of this month');
+$firstDayOfMonth = new \DateTime('first day of this month midnight');
 
 $vouchers = \verbb\giftvoucher\elements\Voucher::find()
     ->before($firstDayOfMonth)
@@ -166,8 +166,8 @@ Narrows the query results based on the vouchers’ creation dates.
 ::: code
 ```twig Twig
 {# Fetch vouchers created last month #}
-{% set start = date('first day of last month')|atom %}
-{% set end = date('first day of this month')|atom %}
+{% set start = date('first day of last month midnight')|atom %}
+{% set end = date('first day of this month midnight')|atom %}
 
 {% set vouchers = craft.giftVoucher.vouchers()
     .dateCreated(['and', ">= #{start}", "< #{end}"])
@@ -176,8 +176,8 @@ Narrows the query results based on the vouchers’ creation dates.
 
 ```php PHP
 // Fetch vouchers created last month
-$start = (new \DateTime('first day of last month'))->format(\DateTime::ATOM);
-$end = (new \DateTime('first day of this month'))->format(\DateTime::ATOM);
+$start = (new \DateTime('first day of last month midnight'))->format(\DateTime::ATOM);
+$end = (new \DateTime('first day of this month midnight'))->format(\DateTime::ATOM);
 
 $vouchers = \verbb\giftvoucher\elements\Voucher::find()
     ->dateCreated(['and', ">= {$start}", "< {$end}"])
@@ -254,7 +254,7 @@ Narrows the query results based on the vouchers’ expiry dates.
 ::: code
 ```twig Twig
 {# Fetch vouchers expiring this month #}
-{% set nextMonth = date('first day of next month')|atom %}
+{% set nextMonth = date('first day of next month midnight')|atom %}
 
 {% set vouchers = craft.giftVoucher.vouchers()
     .expiryDate("< #{nextMonth}")
@@ -263,7 +263,7 @@ Narrows the query results based on the vouchers’ expiry dates.
 
 ```php PHP
 // Fetch vouchers expiring this month
-$nextMonth = (new \DateTime('first day of next month'))->format(\DateTime::ATOM);
+$nextMonth = (new \DateTime('first day of next month midnight'))->format(\DateTime::ATOM);
 
 $vouchers = \verbb\giftvoucher\elements\Voucher::find()
     ->expiryDate("< {$nextMonth}")
@@ -431,8 +431,8 @@ Narrows the query results based on the vouchers’ post dates.
 ::: code
 ```twig Twig
 {# Fetch vouchers posted last month #}
-{% set start = date('first day of last month')|atom %}
-{% set end = date('first day of this month')|atom %}
+{% set start = date('first day of last month midnight')|atom %}
+{% set end = date('first day of this month midnight')|atom %}
 
 {% set vouchers = craft.giftVoucher.vouchers()
     .postDate(['and', ">= #{start}", "< #{end}"])
@@ -441,8 +441,8 @@ Narrows the query results based on the vouchers’ post dates.
 
 ```php PHP
 // Fetch vouchers posted last month
-$start = (new \DateTime('first day of last month'))->format(\DateTime::ATOM);
-$end = (new \DateTime('first day of this month'))->format(\DateTime::ATOM);
+$start = (new \DateTime('first day of last month midnight'))->format(\DateTime::ATOM);
+$end = (new \DateTime('first day of this month midnight'))->format(\DateTime::ATOM);
 
 $vouchers = \verbb\giftvoucher\elements\Voucher::find()
     ->postDate(['and', ">= {$start}", "< {$end}"])

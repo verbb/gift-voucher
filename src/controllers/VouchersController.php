@@ -10,6 +10,8 @@ use verbb\giftvoucher\storage\Session;
 use Craft;
 use craft\base\Element;
 use craft\errors\InvalidElementException;
+use craft\helpers\Cp;
+use craft\helpers\ElementHelper;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use craft\models\Site;
@@ -81,7 +83,7 @@ class VouchersController extends Controller
         // Enable Live Preview?
         if (!Craft::$app->getRequest()->isMobileBrowser(true) && GiftVoucher::$plugin->getVoucherTypes()->isVoucherTypeTemplateValid($variables['voucherType'], $variables['site']->id)) {
             $this->getView()->registerJs('Craft.LivePreview.init(' . Json::encode([
-                    'fields' => '#title-field, #fields > div > div > .field',
+                    'fields' => '#title-field, #fields > .flex-fields > .field',
                     'extraFields' => '#details',
                     'previewUrl' => $voucher->getUrl(),
                     'previewAction' => Craft::$app->getSecurity()->hashData('gift-voucher/vouchers-preview/preview-voucher'),
@@ -163,7 +165,7 @@ class VouchersController extends Controller
             // If we're duplicating the voucher, swap $voucher with the duplicate
             if ($duplicate) {
                 try {
-                    $voucher = $elementsService->duplicateElement($oldVoucher);
+                    $voucher = VoucherHelper::duplicateFromPost($oldVoucher, $this->request);
                 } catch (InvalidElementException $e) {
                     $transaction->rollBack();
 
@@ -213,6 +215,7 @@ class VouchersController extends Controller
 
             if (!$success) {
                 $transaction->rollBack();
+                $voucher->resetGeneratedSku();
 
                 if ($this->request->getAcceptsJson()) {
                     return $this->asJson([
@@ -226,6 +229,11 @@ class VouchersController extends Controller
                 if ($duplicate) {
                     // Add validation errors on the original voucher
                     $oldVoucher->addErrors($voucher->getErrors());
+
+                    // Show the price that was entered, but only beside its error
+                    if ($voucher->hasErrors('price')) {
+                        $oldVoucher->setInvalidPrice($voucher->getInvalidPrice());
+                    }
                 }
 
                 Craft::$app->getUrlManager()->setRouteParams([
@@ -363,7 +371,8 @@ class VouchersController extends Controller
         }
 
         if (empty($variables['site'])) {
-            $variables['site'] = Craft::$app->getSites()->currentSite;
+            // Links to a voucher name their site in the `site` query param. The current site is always the primary one in the control panel.
+            $variables['site'] = Cp::requestedSite() ?? Craft::$app->getSites()->currentSite;
 
             if (!in_array($variables['site']->id, $variables['siteIds'], false)) {
                 $variables['site'] = Craft::$app->getSites()->getSiteById($variables['siteIds'][0]);
@@ -416,8 +425,11 @@ class VouchersController extends Controller
             $this->enforceVoucherPermissions($variables['voucher']);
 
             $variables['enabledSiteIds'] = Craft::$app->getElements()->getEnabledSiteIdsForElement($variables['voucher']->id);
+            // The sites staff can copy a field's value from, the same as in a slideout
+            $variables['copySiteIds'] = array_keys(ElementHelper::siteStatusesForElement($variables['voucher'], true));
         } else {
             $variables['enabledSiteIds'] = [];
+            $variables['copySiteIds'] = [];
 
             foreach (Craft::$app->getSites()->getEditableSiteIds() as $site) {
                 $variables['enabledSiteIds'][] = $site;

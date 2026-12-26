@@ -12,18 +12,22 @@ use Craft;
 use craft\base\ElementInterface;
 use craft\db\Query;
 use craft\elements\actions\Delete;
+use craft\elements\actions\Restore;
 use craft\elements\db\EagerLoadPlan;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
 use craft\helpers\ArrayHelper;
 use craft\helpers\DateTimeHelper;
+use craft\helpers\Db;
 use craft\helpers\Html;
+use craft\helpers\Localization;
 use craft\helpers\UrlHelper;
 use craft\models\FieldLayout;
 use craft\validators\DateTimeValidator;
 
 use craft\commerce\Plugin as Commerce;
 use craft\commerce\base\Purchasable;
+use craft\commerce\helpers\Currency;
 use craft\commerce\models\LineItem;
 use craft\commerce\models\ShippingCategory;
 use craft\commerce\models\TaxCategory;
@@ -174,6 +178,14 @@ class Voucher extends Purchasable
             'successMessage' => Craft::t('gift-voucher', 'Vouchers deleted.'),
         ]);
 
+        // Craft only offers this for trashed vouchers
+        $actions[] = Craft::$app->getElements()->createAction([
+            'type' => Restore::class,
+            'successMessage' => Craft::t('gift-voucher', 'Vouchers restored.'),
+            'partialSuccessMessage' => Craft::t('gift-voucher', 'Some vouchers restored.'),
+            'failMessage' => Craft::t('gift-voucher', 'Vouchers not restored.'),
+        ]);
+
         return $actions;
     }
 
@@ -235,8 +247,10 @@ class Voucher extends Purchasable
     public bool $promotable = true;
     public bool $availableForPurchase = true;
 
+    private ?string $_generatedSku = null;
     private ?VoucherType $_voucherType = null;
     private ?array $_existingCodes = null;
+    private ?string $_invalidPrice = null;
 
 
     // Public Methods
@@ -341,6 +355,24 @@ class Voucher extends Purchasable
         parent::setEagerLoadedElements($handle, $elements, $plan);
     }
 
+    public function setAttributes($values, $safeOnly = true): void
+    {
+        // The index's Price input posts the amount along with the locale it was entered in. Craft only calls `setAttributesFromRequest()` for it from 5.9, but every version ends up here.
+        if (is_array($values['price'] ?? null)) {
+            if ($this->customAmount) {
+                // Customers set the amount of a custom amount voucher, so its own price stays at 0
+                unset($values['price']);
+            } else {
+                $price = Localization::normalizeNumber($values['price']['value'] ?? null, $values['price']['locale'] ?? null);
+
+                // Anything that isn't a number is left blank, for the `required` rule to report
+                $values['price'] = is_numeric($price) ? (float)$price : null;
+            }
+        }
+
+        parent::setAttributes($values, $safeOnly);
+    }
+
     public function getIsAvailable(): bool
     {
         if (!$this->availableForPurchase) {
@@ -395,6 +427,20 @@ class Voucher extends Purchasable
             ->orderId($lineItem->order->id)
             ->lineItemId($lineItem->id)
             ->all();
+    }
+
+    /**
+     * Returns what was entered as the price in the control panel, if it wasn't a number.
+     */
+    public function getInvalidPrice(): ?string
+    {
+        return $this->_invalidPrice;
+    }
+
+    public function setInvalidPrice(mixed $value): void
+    {
+        // Anything other than text can't be shown in the form again, but it's still invalid
+        $this->_invalidPrice = $value === null || is_string($value) ? $value : '';
     }
 
     public function getProduct(): static
@@ -460,12 +506,64 @@ class Voucher extends Purchasable
     public function getShippingCategory(): ShippingCategory
     {
         if ($this->shippingCategoryId) {
-            if ($category = Commerce::getInstance()->getShippingCategories()->getShippingCategoryById($this->shippingCategoryId)) {
+            if ($category = Commerce::getInstance()->getShippingCategories()->getShippingCategoryById($this->shippingCategoryId, $this->getStoreId())) {
                 return $category;
             }
         }
 
         return Commerce::getInstance()->getShippingCategories()->getDefaultShippingCategory($this->getStoreId());
+    }
+
+    /**
+     * The shipping categories to choose from in a store, the voucher's own by default. A voucher saves one category for
+     * every store, so the saved one can belong to another store. It's listed as well, otherwise the field would select
+     * the first category it has, and saving the voucher for any reason would replace the one staff chose.
+     */
+    public function availableShippingCategories(?int $storeId = null): array
+    {
+        $shippingCategories = Commerce::getInstance()->getShippingCategories();
+        $options = $shippingCategories->getAllShippingCategories($storeId ?? $this->getStoreId())->all();
+
+        if (!$this->shippingCategoryId || in_array($this->shippingCategoryId, array_column($options, 'id'), false)) {
+            return $options;
+        }
+
+        foreach (Commerce::getInstance()->getStores()->getAllStores() as $store) {
+            if ($category = $shippingCategories->getShippingCategoryById($this->shippingCategoryId, $store->id)) {
+                // Name its store, as stores often use the same category names
+                $category = clone $category;
+                $category->name = Craft::t('site', $category->name) . ' (' . Craft::t('site', $store->getName()) . ')';
+                $options[] = $category;
+
+                break;
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Fills in the SKU from the voucher type's format. Validation fills it in again, once Craft has settled the slug.
+     */
+    public function generateSku(): void
+    {
+        $format = $this->getType()?->skuFormat;
+
+        if ($format) {
+            $this->sku = $this->_generatedSku = GiftVoucher::$plugin->getTemplates()->renderSandboxedObjectTemplate($format, $this);
+        }
+    }
+
+    /**
+     * Leaves a generated SKU blank after a refused save, because its format can use a value that still has to be corrected.
+     */
+    public function resetGeneratedSku(): void
+    {
+        // If only the SKU is wrong, such as one that's taken, it stays beside its error
+        if ($this->_hasGeneratedSku() && array_keys($this->getErrors()) !== ['sku']) {
+            $this->sku = $this->_generatedSku = '';
+            $this->clearErrors('sku');
+        }
     }
 
     public function getExistingCodes(): array
@@ -485,8 +583,8 @@ class Voucher extends Purchasable
     public function beforeSave(bool $isNew): bool
     {
         if ($this->enabled && !$this->postDate) {
-            // Default the post date to the current date/time
-            $this->postDate = DateTimeHelper::currentUTCDateTime();
+            // Default the post date to the current date/time, in the site's time zone. Craft's time field shows a date's own hours, so a UTC date would come back wrong if this save is refused.
+            $this->postDate = DateTimeHelper::now();
         }
 
         return parent::beforeSave($isNew);
@@ -494,6 +592,9 @@ class Voucher extends Purchasable
 
     public function afterSave(bool $isNew): void
     {
+        // A saved SKU doesn't change unless someone changes it
+        $this->_generatedSku = null;
+
         if (!$isNew) {
             $voucherRecord = VoucherRecord::findOne($this->id);
 
@@ -530,6 +631,34 @@ class Voucher extends Purchasable
         $voucherRecord->save(false);
 
         parent::afterSave($isNew);
+    }
+
+    public function afterRestore(): void
+    {
+        parent::afterRestore();
+
+        // Commerce keeps a purchasable's own rows while it's in the trash, so there's nothing to save unless the SKU has been taken since
+        $sku = $this->_getRestoredSku($this->sku);
+
+        if ($sku === $this->sku) {
+            return;
+        }
+
+        // Save a fresh copy, as this one was loaded from the trash
+        $voucher = static::find()->id($this->id)->siteId($this->siteId)->status(null)->one();
+
+        if (!$voucher) {
+            return;
+        }
+
+        $this->sku = $voucher->sku = $sku;
+
+        $voucher->resaving = true;
+        $voucher->setScenario(self::SCENARIO_ESSENTIALS);
+
+        if (!Craft::$app->getElements()->saveElement($voucher)) {
+            GiftVoucher::error('Voucher ' . $this->id . ' was restored but couldn’t be saved again: ' . implode(' ', $voucher->getErrorSummary(true)));
+        }
     }
 
     public function getPurchasableId(): ?int
@@ -621,6 +750,21 @@ class Voucher extends Purchasable
     {
         $rules = parent::defineRules();
 
+        // This comes first, so a price that isn't a number isn't reported as blank by the `required` rules
+        array_unshift($rules, [['price'], function(string $attribute): void {
+            if ($this->price === null && $this->_invalidPrice !== null) {
+                $this->addError($attribute, Craft::t('gift-voucher', 'Enter a valid amount.'));
+            }
+        }, 'skipOnEmpty' => false]);
+
+        // Craft's own rules fill in a blank slug, and change one that's taken. Commerce's SKU rules come after those, so fill in a generated SKU between them.
+        $position = array_search(['sku'], array_column($rules, 0), true);
+        array_splice($rules, (int)$position, 0, [[['sku'], function(): void {
+            if ($this->_hasGeneratedSku()) {
+                $this->generateSku();
+            }
+        }, 'skipOnEmpty' => false]]);
+
         $rules[] = [['typeId', 'sku', 'price'], 'required'];
         $rules[] = [['sku'], 'string'];
         $rules[] = [['postDate', 'expiryDate'], DateTimeValidator::class];
@@ -705,10 +849,13 @@ class Voucher extends Purchasable
                     return ($shippingCategory ? Html::encode(Craft::t('site', $shippingCategory->name)) : '');
                 }
             case 'price':
+            case 'priceView':
+            case 'basePrice':
                 {
+                    // Cards use Commerce's `priceView` and `basePrice`, which vouchers don't have, so show the voucher's own price for each
                     $code = Commerce::getInstance()->getPaymentCurrencies()->getPrimaryPaymentCurrencyIso();
 
-                    return Craft::$app->getLocale()->getFormatter()->asCurrency($this->$attribute, strtoupper($code));
+                    return Craft::$app->getLocale()->getFormatter()->asCurrency($this->price, strtoupper($code));
                 }
             case 'availableForPurchase':
             case 'promotable':
@@ -722,6 +869,27 @@ class Voucher extends Purchasable
         }
     }
 
+    protected function inlineAttributeInputHtml(string $attribute): string
+    {
+        // Commerce's Price input edits `basePrice`, which vouchers don't use
+        if ($attribute === 'price') {
+            if ($this->customAmount) {
+                return $this->attributeHtml($attribute);
+            }
+
+            $currency = strtoupper(Commerce::getInstance()->getPaymentCurrencies()->getPrimaryPaymentCurrencyIso());
+
+            return Currency::moneyInputHtml(Craft::$app->getFormattingLocale()->getFormatter()->asDecimal($this->price ?? 0), [
+                'id' => 'price',
+                'name' => 'price',
+                'currency' => $currency,
+                'currencyLabel' => $currency,
+            ]);
+        }
+
+        return parent::inlineAttributeInputHtml($attribute);
+    }
+
     protected function cpEditUrl(): ?string
     {
         $voucherType = $this->getType();
@@ -731,5 +899,43 @@ class Voucher extends Purchasable
         }
 
         return null;
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Whether the SKU came from the voucher type's format and hasn't been saved or changed since.
+     */
+    private function _hasGeneratedSku(): bool
+    {
+        return $this->_generatedSku !== null && $this->sku === $this->_generatedSku;
+    }
+
+    /**
+     * Another purchasable can take a voucher's SKU while the voucher is in the trash. Add a number to the restored one, as Commerce does for variants.
+     */
+    private function _getRestoredSku(string $sku): string
+    {
+        $isTaken = fn(string $sku): bool => (new Query())
+            ->from(['purchasables' => '{{%commerce_purchasables}}'])
+            ->innerJoin(['elements' => '{{%elements}}'], '[[elements.id]] = [[purchasables.id]]')
+            ->where([
+                'elements.dateDeleted' => null,
+                'elements.draftId' => null,
+                'elements.revisionId' => null,
+            ])
+            ->andWhere(['not', ['purchasables.id' => $this->id]])
+            ->andWhere(Db::parseParam('purchasables.sku', Db::escapeParam($sku), '=', true))
+            ->exists();
+
+        $restoredSku = $sku;
+
+        for ($i = 1; $isTaken($restoredSku); $i++) {
+            $restoredSku = $sku . '-' . $i;
+        }
+
+        return $restoredSku;
     }
 }

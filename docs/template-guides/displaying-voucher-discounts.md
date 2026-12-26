@@ -2,7 +2,7 @@
 
 Applied voucher codes and order adjustments describe discounts on the current cart. Check the adjustment type before reading its voucher code, so other Commerce discounts are not presented as vouchers.
 
-Once a customer has [redeemed a voucher code](docs:template-guides/redeeming-voucher-codes), the voucher's value is applied to their cart as a discount adjustment. This example belongs in your cart template, where Commerce provides the current cart as `cart`. It lists the cart's adjustments and adds a remove button for each voucher discount.
+Once a customer has [redeemed a voucher code](docs:template-guides/redeeming-voucher-codes), the voucher's value is applied to their cart as an order adjustment with the type `voucher`. This example belongs in your cart template, where Commerce provides the current cart as `cart`. It lists the cart's adjustments and adds a remove button for each voucher discount.
 
 ```twig
 {% for adjustment in cart.adjustments %}

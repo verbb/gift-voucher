@@ -7,6 +7,7 @@ if (!$craftPath) {
 require $craftPath . '/bootstrap.php';
 $app = require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
 
+use craft\helpers\StringHelper;
 use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\elements\Voucher;
 use verbb\giftvoucher\models\VoucherType;
@@ -74,6 +75,15 @@ try {
     check('The voucher type deletes', $voucherTypes->deleteVoucherTypeById($voucherType->id));
     check('The deleted voucher type is gone by ID in the same request', $voucherTypes->getVoucherTypeById($voucherType->id) === null);
     check('The deleted voucher type is gone by handle in the same request', $voucherTypes->getVoucherTypeByHandle($handle) === null);
+
+    // Project config can add a voucher type without a field layout, which the control panel always gives one.
+    $config = $voucherType->getConfig();
+    unset($config['voucherFieldLayouts']);
+    $uid = StringHelper::UUID();
+    Craft::$app->getProjectConfig()->set(VoucherTypes::CONFIG_VOUCHERTYPES_KEY . '.' . $uid, $config);
+    $voucherType = $voucherTypes->getVoucherTypeByHandle($handle);
+    check('A voucher type from project config without a field layout is added', $voucherType?->uid === $uid && !$voucherType->fieldLayoutId);
+    check('It deletes', $voucherTypes->deleteVoucherTypeById($voucherType->id) && $voucherTypes->getVoucherTypeByHandle($handle) === null);
 } finally {
     $transaction->rollBack();
 }

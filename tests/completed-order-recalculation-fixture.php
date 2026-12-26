@@ -280,11 +280,53 @@ try {
     $order = $save($recalculate($order));
     check('Dropped voucher: recalculating restores it without returning value', $ledger($order, $code) === [-15.0, 15.0, 15.0, 5.0]);
 
-    // A code swapped in after completion is never debited, so the original's value must stay redeemed.
+    // Code storage can still have an order's codes, as a webhook that completes it can't clear the customer's session. The
+    // order keeps what it redeemed, however much its codes have left.
+    foreach (['nothing' => [15, 0.0], 'less than was redeemed' => [20, 5.0], 'plenty' => [100, 85.0]] as $left => [$amount, $expectedBalance]) {
+        $storedCode = $newCode($amount);
+        $storedOrder = $complete([$storedCode], 15);
+
+        foreach (['first', 'second'] as $time) {
+            $storage->keys = [$storedCode->codeKey];
+            $storedOrder = $save($recalculate($storedOrder));
+            check("Stored code with $left left: the $time recalculation changes nothing", $ledger($storedOrder, $storedCode) === [-15.0, 15.0, 15.0, $expectedBalance]);
+        }
+
+        $storage->keys = [$storedCode->codeKey];
+        $storedOrder = $save($recalculate($storedOrder, 40));
+        check("Stored code with $left left: raising the order takes no more from it", $ledger($storedOrder, $storedCode) === [-15.0, 15.0, 15.0, $expectedBalance]);
+        $storage->keys = [$storedCode->codeKey];
+        $storedOrder = $save($recalculate($storedOrder, 10));
+        check("Stored code with $left left: reducing the order returns the difference once", $ledger($storedOrder, $storedCode) === [-10.0, 10.0, 10.0, $expectedBalance + 5]);
+    }
+
+    // A module can save the order from this event, before the plugin holds any value for it. Commerce recalculates it then.
+    $saveOrder = static function(Event $event): void {
+        $event->sender->setRecalculationMode(Order::RECALCULATION_MODE_ADJUSTMENTS_ONLY);
+
+        if (!Craft::$app->getElements()->saveElement($event->sender, false)) {
+            throw new RuntimeException(json_encode($event->sender->getErrors()));
+        }
+    };
+    $completingCode = $newCode(20);
+    Event::on(Order::class, Order::EVENT_BEFORE_COMPLETE_ORDER, $saveOrder, append: false);
+    $completingOrder = $complete([$completingCode], 15);
+    Event::off(Order::class, Order::EVENT_BEFORE_COMPLETE_ORDER, $saveOrder);
+    check('Saved while completing: the voucher stays and the code is debited', $completingOrder->isCompleted && $ledger($completingOrder, $completingCode) === [-15.0, 15.0, 15.0, 5.0]);
+
+    // A code added after completion is never debited, so it can't replace the original.
     $otherCode = $newCode(20);
     $storage->keys = [$otherCode->codeKey];
     $order = $save($recalculate($order));
     $storage->keys = [];
+    check('Another stored code: the order keeps its own voucher', $ledger($order, $code) === [-15.0, 15.0, 15.0, 5.0] && $balance($otherCode) === 20.0);
+
+    // Staff can still swap the code by editing the order's adjustments, so the original's value must stay redeemed.
+    $order->setRecalculationMode(Order::RECALCULATION_MODE_NONE);
+    $swapped = new OrderAdjustment(['type' => 'voucher', 'name' => 'Swapped', 'description' => '', 'amount' => -15, 'included' => false, 'sourceSnapshot' => ['id' => $otherCode->id, 'codeKey' => $otherCode->codeKey]]);
+    $swapped->setOrder($order);
+    $order->setAdjustments([$swapped]);
+    $order = $save($order);
     check('Swapped code: the original value is not returned', $balance($code) === 5.0 && $balance($otherCode) === 20.0 && $redeemed($order) === 15.0);
 
     // Orders redeemed before 4.0.20 can have several redemptions sharing one reservation.
@@ -301,6 +343,79 @@ try {
     Db::delete('{{%giftvoucher_redemptions}}', ['orderId' => $order->id]);
     $order = $save($recalculate($order, 5));
     check('Missing redemption: the order saves and the code is unchanged', $voucherTotal($order) === -5.0 && $balance($code) === 5.0 && $reserved($order) === 15.0);
+
+    // Permanently deleting a code deletes its reservation too, but the order did redeem its value.
+    $purge = static function(Code $code): void {
+        // PostgreSQL refuses this when the rows were made in the same transaction, as they are here. Deleting does the same.
+        Db::update('{{%giftvoucher_redemptions}}', ['reservationId' => null], ['codeId' => $code->id]);
+
+        if (!Craft::$app->getElements()->deleteElement($code, true)) {
+            throw new RuntimeException(json_encode($code->getErrors()));
+        }
+    };
+    $descriptions = static fn(Order $order): array => array_values(array_map(static fn($a): array => [$a->name, $a->description, $a->sourceSnapshot['codeKey']], array_filter($order->getAdjustments(), static fn($a): bool => $a->type === 'voucher')));
+    $code = $newCode(30);
+    $order = $complete([$code], 100);
+    $description = $descriptions($order);
+    $purge($code);
+    $order = $save($recalculate($order));
+    check('Deleted code: recalculating keeps its voucher', $voucherTotal($order) === -30.0 && $order->getTotalPrice() === 70.0 && $descriptions($order) === $description);
+    $order = $save($recalculate($order));
+    check('Deleted code: recalculating again keeps it too', $voucherTotal($order) === -30.0);
+    $pay($order);
+    check('Deleted code: a later payment is accepted', $order->getOutstandingBalance() === 0.0);
+    $order = $save($recalculate($order, 20));
+    check('Deleted code: a reduced order is not taken below zero', $voucherTotal($order) === -20.0 && $order->getTotalPrice() === 0.0);
+    $order = $save($recalculate($order, 100));
+    check('Deleted code: raising the order uses no more than it redeemed', $voucherTotal($order) === -30.0 && $redeemed($order) === 30.0);
+
+    $code = $newCode(30);
+    $otherCode = $newCode(20);
+    $order = $complete([$code, $otherCode], 100);
+    $purge($code);
+    $order = $save($recalculate($order, 40));
+    check('One of two codes deleted: the other gets back what the order no longer uses', $voucherTotal($order) === -40.0 && $balance($otherCode) === 10.0 && $reserved($order) === 10.0);
+    $order = $save($recalculate($order, 100));
+    check('One of two codes deleted: raising the order again debits nothing', $voucherTotal($order) === -40.0 && $balance($otherCode) === 10.0);
+
+    $amounts = static fn(Order $order): array => array_reduce($order->getAdjustmentsByType('voucher'), static fn(array $amounts, $a): array => $amounts + [$a->sourceSnapshot['codeKey'] => (float)$a->amount], []);
+    $code = $newCode(30);
+    $otherCode = $newCode(20);
+    $order = $complete([$code, $otherCode], 100);
+    $purge($otherCode);
+    $order = $save($recalculate($order, 40));
+    check('Second of two codes deleted: its value is used first and the other gets the rest back', $amounts($order) == [$otherCode->codeKey => -20.0, $code->codeKey => -20.0] && $balance($code) === 10.0 && $reserved($order) === 20.0);
+
+    // A saved voucher for a deleted code only counts as far as the order redeemed it.
+    $code = $newCode(30);
+    $order = $complete([$code], 100);
+    $purge($code);
+    $plugin->getReservations()->reserveOrder($order);
+    check('Deleted code: what was redeemed is accepted', true);
+    Db::update('{{%commerce_orderadjustments}}', ['amount' => -90], ['orderId' => $order->id, 'type' => 'voucher']);
+    $refused = false;
+
+    try {
+        $plugin->getReservations()->reserveOrder(Order::find()->id($order->id)->one());
+    } catch (RuntimeException) {
+        $refused = true;
+    }
+
+    check('Deleted code: more than was redeemed is refused', $refused);
+
+    // A cart can't use a code that no longer exists.
+    $code = $newCode(30);
+    $cart = $newOrder([$code], 100);
+    $purge($code);
+    $refused = false;
+
+    try {
+        $plugin->getReservations()->reserveOrder($cart);
+    } catch (RuntimeException) {
+        $refused = true;
+    }
+
+    check('Deleted code: an open cart is still refused', $refused);
 } finally {
     $plugin->set('codeStorage', $originalStorage);
     $transaction->rollBack();

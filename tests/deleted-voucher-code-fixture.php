@@ -62,6 +62,8 @@ try {
     check('The code keeps its balance with no voucher', $row && $row['voucherId'] === null && (float)$row['currentAmount'] === 30.0);
     check('A code whose voucher is purged is still found by ID', Code::find()->id($code->id)->status(null)->exists());
     check('A code whose voucher is purged is still found by code key', Code::findOne(['codeKey' => $code->codeKey]) !== null);
+    $loaded = Code::find()->id($code->id)->status(null)->with(['voucher'])->all();
+    check('A code whose voucher is purged still loads when vouchers are loaded with their codes', count($loaded) === 1 && $loaded[0]->getVoucher() === null);
     $allSource = array_values(array_filter(Code::sources('index'), fn($source) => ($source['key'] ?? null) === '*'))[0] ?? null;
     $allQuery = Code::find()->id($code->id)->status(null);
     Craft::configure($allQuery, $allSource['criteria'] ?? []);

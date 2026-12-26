@@ -70,14 +70,21 @@ class Session extends Component implements CodeStorageInterface
      */
     public function remove($code, Order $order): bool
     {
-        $code = CodeHelper::getCode($code);
+        $storedCodeKeys = $this->getCodeKeys($order);
         $success = false;
 
-        if ($code !== null && $this->_hasSession()) {
-            $codeKeys = $this->getCodeKeys($order);
+        // Match the stored key first, because a code that has since been disabled or deleted can't be looked up.
+        if (is_string($code) && in_array($code, $storedCodeKeys, true)) {
+            $removedCodeKey = $code;
+        } else {
+            $removedCodeKey = CodeHelper::getCode($code)?->codeKey;
+        }
+
+        if ($removedCodeKey !== null && $this->_hasSession()) {
+            $codeKeys = $storedCodeKeys;
 
             foreach ($codeKeys as $key => $codeKey) {
-                if ($codeKey === $code->codeKey) {
+                if ($codeKey === $removedCodeKey) {
                     $success = true;
                     unset($codeKeys[$key]);
                 }

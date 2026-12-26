@@ -33,6 +33,7 @@ namespace craft\commerce\elements {
     class Order
     {
         public int $id = 9;
+        public ?int $storeId = 1;
         public array $errors = [];
         public ?string $couponCode = null;
         public function addErrors($errors): void { $this->errors += $errors; }
@@ -138,7 +139,8 @@ namespace {
         public function getReservations(): self { return $this; }
         public function getAvailableAmount($code, $order): int { return $code->available; }
         public function getDiscounts(): self { return $this; }
-        public function getDiscountByCode($code): bool { $this->couponLookups[] = $code; return $code === 'COUPON5'; }
+        // Store 1 is the current store. Store 2 has a coupon of its own.
+        public function getDiscountByCode($code, $storeId = null): bool { $this->couponLookups[] = $code; return $code === (($storeId ?? 1) === 2 ? 'STORE2' : 'COUPON5'); }
         public function orderCouponAvailable($order, &$error): bool { return true; }
     }
 
@@ -163,8 +165,9 @@ namespace {
     $controller = new CartController();
     $controller->init();
 
-    $add = static function(mixed $value) use ($app, $controller): \yii\web\Response {
+    $add = static function(mixed $value, int $storeId = 1) use ($app, $controller): \yii\web\Response {
         $app->cart = new Order();
+        $app->cart->storeId = $storeId;
         $app->couponLookups = [];
         \craft\helpers\Session::$data = [];
         $controller->request = new FixtureRequest($value);
@@ -188,6 +191,13 @@ namespace {
 
     $response = $add('COUPON5 ');
     check('A coupon with surrounding whitespace is applied without it', $response->data['success'] && $app->cart->couponCode === 'COUPON5' && $app->couponLookups === ['COUPON5']);
+
+    // In the control panel, the order can belong to a store other than the current one.
+    $response = $add('STORE2', 2);
+    check('A coupon from the order’s own store is applied', $response->data['success'] && $app->cart->couponCode === 'STORE2');
+
+    $response = $add('COUPON5', 2);
+    check('A coupon from another store is rejected', !$response->data['success'] && $app->cart->couponCode === null);
 
     // Removal
     $app->cart = new Order();

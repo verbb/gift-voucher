@@ -47,6 +47,7 @@ namespace craft\commerce\elements {
     class Order
     {
         public int $id = 9;
+        public ?int $storeId = 1;
         public array $errors = [];
         public array $ids = [];
         public ?string $couponCode = null;
@@ -54,6 +55,9 @@ namespace craft\commerce\elements {
         public function hasErrors(): bool { return $this->errors !== []; }
         public function getErrors(): array { return $this->errors; }
         public function validate(): bool { return true; }
+        public const RECALCULATION_MODE_ALL = 'all';
+        public const RECALCULATION_MODE_NONE = 'none';
+        public function getRecalculationMode(): string { return self::RECALCULATION_MODE_ALL; }
         public function setFieldValue($handle, $ids): void { $this->ids = $ids; }
         public function getFieldValue($handle): object
         {

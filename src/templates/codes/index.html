@@ -15,6 +15,7 @@
 			id: voucherType.id,
 			name: voucherType.name,
 			handle: voucherType.handle,
+			sites: voucherType.getSiteSettings() | keys,
 		}]) %}
 	{% endfor %}
 	

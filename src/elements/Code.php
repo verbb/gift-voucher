@@ -12,6 +12,7 @@ use craft\base\Element;
 use craft\base\ElementInterface;
 use craft\db\Query;
 use craft\elements\actions\Delete;
+use craft\elements\actions\Restore;
 use craft\elements\db\EagerLoadPlan;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
@@ -96,11 +97,13 @@ class Code extends Element
     {
         $sourceElementIds = ArrayHelper::getColumn($sourceElements, 'id');
 
+        // Leave out codes without a voucher or order. Craft before 5.6.3 can't load an empty ID.
         if ($handle === 'voucher') {
             $map = (new Query())
                 ->select('id as source, voucherId as target')
                 ->from('{{%giftvoucher_codes}}')
                 ->where(['in', 'id', $sourceElementIds])
+                ->andWhere(['not', ['voucherId' => null]])
                 ->all();
 
             return [
@@ -114,6 +117,7 @@ class Code extends Element
                 ->select('id as source, orderId as target')
                 ->from('{{%giftvoucher_codes}}')
                 ->where(['in', 'id', $sourceElementIds])
+                ->andWhere(['not', ['orderId' => null]])
                 ->all();
 
             return [
@@ -133,6 +137,14 @@ class Code extends Element
             'type' => Delete::class,
             'confirmationMessage' => Craft::t('gift-voucher', 'Are you sure you want to delete the selected codes?'),
             'successMessage' => Craft::t('gift-voucher', 'Codes deleted.'),
+        ]);
+
+        // Craft only offers this for trashed codes
+        $actions[] = Craft::$app->getElements()->createAction([
+            'type' => Restore::class,
+            'successMessage' => Craft::t('gift-voucher', 'Codes restored.'),
+            'partialSuccessMessage' => Craft::t('gift-voucher', 'Some codes restored.'),
+            'failMessage' => Craft::t('gift-voucher', 'Codes not restored.'),
         ]);
 
         return $actions;
@@ -190,10 +202,9 @@ class Code extends Element
 
     protected static function prepElementQueryForTableAttribute(ElementQueryInterface $elementQuery, string $attribute): void
     {
-        if ($attribute === 'voucher') {
-            $with = $elementQuery->with ?: [];
-            $with[] = 'voucher';
-            $elementQuery->with = $with;
+        if ($attribute === 'voucher' || $attribute === 'voucherType') {
+            // Load every row's voucher in one query, rather than one per row. Match `getVoucher()`, which ignores status.
+            $elementQuery->andWith(['voucher', ['status' => null]]);
 
             return;
         }
@@ -469,6 +480,11 @@ class Code extends Element
         // Staff can reassign a code to another voucher, but the order, line item and code key stay as the code was issued
         $codeRecord->voucherId = $this->voucherId;
 
+        // Codes track changes, so Craft only updates the search index when a searchable attribute is marked as changed
+        if (!$isNew && $codeRecord->isAttributeChanged('voucherId', false)) {
+            $this->setDirtyAttributes(['voucherName']);
+        }
+
         if ($isNew) {
             $codeRecord->lineItemId = $this->lineItemId;
             $codeRecord->orderId = $this->orderId;
@@ -493,6 +509,9 @@ class Code extends Element
             $newExpiry->setTime(0, 0, 0);
 
             $codeRecord->expiryDate = DateTimeHelper::toIso8601($newExpiry);
+
+            // set the expiry to the Code as well, so it's available straight away and saving the Code again keeps it
+            $this->expiryDate = $newExpiry;
         }
 
         $codeRecord->save(false);
@@ -512,7 +531,8 @@ class Code extends Element
     {
         $rules = parent::defineRules();
 
-        $rules[] = [['voucherId'], 'required'];
+        // Craft validates an element before restoring it. A trashed code whose voucher is gone can still be restored, so staff can give it another voucher.
+        $rules[] = [['voucherId'], 'required', 'when' => fn(self $code): bool => !$code->trashed];
         $rules[] = [['expiryDate'], DateTimeValidator::class];
 
         // Only the default scenario, which element saves from code use. Codes::handleValidateLineItem() validates a code in the live scenario before it has amounts, CodesController checks the control panel's amounts itself, and resaves use the essentials scenario so older codes can still be resaved.

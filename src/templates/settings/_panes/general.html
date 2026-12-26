@@ -65,6 +65,7 @@
 
 {{ forms.checkboxField({
     label: 'Don’t allow voucher codes to be used if discounts are applied on the order' | t('gift-voucher'),
+    instructions: 'This only checks the order’s coupon, and blocks voucher codes when its discount has **Don’t apply any subsequent discounts to an order if this discount is applied** turned on. A discount that doesn’t use a coupon never blocks them, even with that option on.' | t('gift-voucher'),
     id: 'stopProcessing',
     name: 'stopProcessing',
     value: 1,

@@ -16,8 +16,6 @@ use craft\models\FieldLayout;
 use craft\validators\HandleValidator;
 use craft\validators\UniqueValidator;
 
-use Exception;
-
 class VoucherType extends Model
 {
     // Properties
@@ -108,13 +106,6 @@ class VoucherType extends Model
 
         // Get the site settings
         $allSiteSettings = $this->getSiteSettings();
-
-        // Make sure they're all there
-        foreach (Craft::$app->getSites()->getAllSiteIds() as $siteId) {
-            if (!isset($allSiteSettings[$siteId])) {
-                throw new Exception('Tried to save a voucher type that is missing site settings');
-            }
-        }
 
         foreach ($allSiteSettings as $siteId => $settings) {
             $siteUid = Db::uidById('{{%sites}}', $siteId);

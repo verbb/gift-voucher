@@ -1,6 +1,7 @@
 {% extends 'gift-voucher/_layouts' %}
 
-{% requireAdmin false %}
+{# Craft before 5.6 doesn't accept `{% requireAdmin false %}` #}
+{% do craft.app.controller.requireAdmin(false) %}
 
 {% do view.registerAssetBundle('craft\\web\\assets\\admintable\\AdminTableAsset') -%}
 

@@ -61,6 +61,11 @@ namespace craft\web {
 namespace Dompdf {
     class Options
     {
+        public function getFontDir(): string
+        {
+            return sys_get_temp_dir();
+        }
+
         public function setTempDir(string $path): void
         {
         }

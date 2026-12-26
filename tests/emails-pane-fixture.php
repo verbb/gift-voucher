@@ -1,7 +1,7 @@
 <?php
-// Run against a development Craft application with Commerce and Gift Voucher installed and at least one Commerce email.
-// Read-only: renders Settings › Emails and compares it with every store's emails. Use a site with two stores to cover
-// the multi-store listing.
+// Run against a development Craft application with Commerce and Gift Voucher installed.
+// Renders Settings › Emails and compares it with every store's emails. Use a site with two stores to cover the multi-store
+// listing. A site without a Commerce email gets one, which is rolled back.
 $craftPath = getenv('GIFT_VOUCHER_TEST_CRAFT');
 if (!$craftPath) {
     throw new RuntimeException('Set GIFT_VOUCHER_TEST_CRAFT for a development site.');
@@ -10,6 +10,7 @@ require $craftPath . '/bootstrap.php';
 $app = require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
 
 use craft\commerce\Plugin as Commerce;
+use craft\commerce\models\Email;
 use craft\web\View;
 use verbb\giftvoucher\GiftVoucher;
 
@@ -22,12 +23,28 @@ function check(string $name, bool $condition): void
 }
 
 $commerce = Commerce::getInstance();
-$emails = [];
-foreach ($commerce->getStores()->getAllStores() as $store) {
-    foreach ($commerce->getEmails()->getAllEmails($store->id) as $email) {
-        $emails[] = $email;
+$getEmails = static function() use ($commerce): array {
+    $emails = [];
+    foreach ($commerce->getStores()->getAllStores() as $store) {
+        foreach ($commerce->getEmails()->getAllEmails($store->id) as $email) {
+            $emails[] = $email;
+        }
+    }
+
+    return $emails;
+};
+$transaction = Craft::$app->getDb()->beginTransaction();
+// PHP still runs this after an error, so a new email is always rolled back.
+register_shutdown_function(static fn() => $transaction->getIsActive() && $transaction->rollBack());
+
+if (!$getEmails()) {
+    $email = new Email(['storeId' => $commerce->getStores()->getPrimaryStore()->id, 'name' => 'Pane & <b>fixture</b>', 'subject' => 'Fixture', 'templatePath' => 'fixture']);
+    if (!$commerce->getEmails()->saveEmail($email)) {
+        throw new RuntimeException(json_encode($email->getErrors()));
     }
 }
+
+$emails = $getEmails();
 if (!$emails) {
     throw new RuntimeException('The site needs at least one Commerce email.');
 }

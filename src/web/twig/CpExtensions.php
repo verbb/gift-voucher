@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace verbb\giftvoucher\web\twig;
 
+use craft\helpers\UrlHelper;
+
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -15,23 +17,21 @@ final class CpExtensions extends AbstractExtension
         ];
     }
 
-    public function giftVoucherSiteMenu(array $siteMenu, array $enabledSiteIds, string $absoluteUrl): array
+    public function giftVoucherSiteMenu(array $siteMenu, array $enabledSiteIds, string $path): array
     {
-        // remove the query string from the given absolute URL
-        $absoluteUrl = parse_url($absoluteUrl, PHP_URL_PATH);
-
         // step through
         $this->updateUrlsRecursive(
             $siteMenu,
-            $absoluteUrl,
+            $path,
             $enabledSiteIds,
             // set the correct URL
-            function(string $url, string $absoluteUrl) {
+            function(string $url, string $path) {
                 $parsedUrl = parse_url($url);
                 parse_str($parsedUrl['query'], $parsedQuery);
                 $site = $parsedQuery['site'];
 
-                return $absoluteUrl . '/' . $site . '?site=' . $site;
+                // The voucher routes end with the site handle. Craft's helper puts the path in the right part of the URL, which is the query string when `omitScriptNameInUrls` and `usePathInfo` are both off.
+                return UrlHelper::cpUrl($path . '/' . $site, ['site' => $site]);
             },
             // set the status
             function(int|null $siteId, array $enabledSiteIds) {
@@ -50,13 +50,13 @@ final class CpExtensions extends AbstractExtension
         return $siteMenu;
     }
 
-    private function updateUrlsRecursive(array &$array, string $absoluteUrl, array $enabledSiteIds, callable $urlCallback, callable $statusCallback): void
+    private function updateUrlsRecursive(array &$array, string $path, array $enabledSiteIds, callable $urlCallback, callable $statusCallback): void
     {
         foreach ($array as $key => &$value) {
             if (is_array($value)) {
-                $this->updateUrlsRecursive($value, $absoluteUrl, $enabledSiteIds, $urlCallback, $statusCallback);
+                $this->updateUrlsRecursive($value, $path, $enabledSiteIds, $urlCallback, $statusCallback);
             } elseif ($key === 'url') {
-                $value = $urlCallback($value, $absoluteUrl);
+                $value = $urlCallback($value, $path);
             } elseif ($key === 'status') {
                 $siteId = null;
 

@@ -27,10 +27,9 @@ $codeId = 900003;
 
 $conditionFor = static function(int $elementId) {
     $condition = Code::createCondition();
-    $rule = $condition->createConditionRule([
-        'class' => VoucherConditionRule::class,
-        'elementIds' => [$elementId],
-    ]);
+    // Craft before 5.6 only takes one element
+    $value = method_exists(VoucherConditionRule::class, 'getElementIds') ? ['elementIds' => [$elementId]] : ['elementId' => $elementId];
+    $rule = $condition->createConditionRule(['class' => VoucherConditionRule::class] + $value);
     $condition->addConditionRule($rule);
 
     return $condition;

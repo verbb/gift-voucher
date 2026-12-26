@@ -16,13 +16,12 @@ $app = require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
 use craft\commerce\Plugin as Commerce;
 use craft\commerce\elements\Order;
 use craft\commerce\errors\PaymentException;
-use craft\commerce\events\ProcessPaymentEvent;
 use craft\commerce\events\TransactionEvent;
 use craft\commerce\gateways\Dummy;
 use craft\commerce\models\Transaction;
 use craft\commerce\models\payments\DummyPaymentForm;
 use craft\commerce\records\Transaction as TransactionRecord;
-use craft\commerce\services\Payments;
+use craft\commerce\services\Transactions;
 use craft\db\Query;
 use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\elements\Code;
@@ -207,11 +206,12 @@ try {
     $order = $newCart();
     $sendOffSite($order);
     $broken = null;
-    Event::on(Payments::class, Payments::EVENT_BEFORE_PROCESS_PAYMENT, $breakDuringPayment = static function(ProcessPaymentEvent $event) use (&$broken, $break): void {
-        $broken = $break($event->order);
+    // Commerce creates the transaction after the value is held, and right before it contacts the gateway.
+    Event::on(Transactions::class, Transactions::EVENT_AFTER_CREATE_TRANSACTION, $breakDuringPayment = static function(TransactionEvent $event) use (&$broken, &$breakDuringPayment, $break): void {
+        Event::off(Transactions::class, Transactions::EVENT_AFTER_CREATE_TRANSACTION, $breakDuringPayment);
+        $broken = $break($event->transaction->getOrder());
     });
     $pay($order, $bad);
-    Event::off(Payments::class, Payments::EVENT_BEFORE_PROCESS_PAYMENT, $breakDuringPayment);
     check('Unknown result during a payment that is declined: the hold still needs review', $hold($order) === ['status' => 'review', 'transactionHash' => $broken->hash]);
     check('Unknown result during a payment that is declined: another card is refused', $pay($order, $good) !== null && $hold($order)['status'] === 'review');
 } finally {

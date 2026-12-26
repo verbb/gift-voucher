@@ -4,6 +4,8 @@ namespace verbb\giftvoucher\helpers;
 use verbb\giftvoucher\elements\Code;
 
 use Craft;
+use craft\db\Query;
+
 use yii\db\Expression;
 
 class CodeHelper
@@ -70,20 +72,16 @@ class CodeHelper
     }
 
     /**
-     * Whether a code key is already used. On PostgreSQL, a key that differs from an existing one only by letter case
-     * counts as used, so a customer's key can't match more than one code.
+     * Whether a code key is already used, including by a disabled or trashed code. On PostgreSQL, a key that differs from
+     * an existing one only by letter case counts as used, so a customer's key can't match more than one code.
      */
     public static function isCodeKeyUsed(string $codeKey): bool
     {
-        if (Code::findOne(['codeKey' => $codeKey])) {
-            return true;
-        }
-
-        if (!Craft::$app->getDb()->getIsPgsql()) {
-            return false;
-        }
-
-        return Code::find()->status(null)->andWhere(self::anyCaseCondition($codeKey))->exists();
+        // Check the table, because its unique index covers every code, while a code query leaves some out.
+        return (new Query())
+            ->from(['giftvoucher_codes' => '{{%giftvoucher_codes}}'])
+            ->where(Craft::$app->getDb()->getIsPgsql() ? self::anyCaseCondition($codeKey) : ['giftvoucher_codes.codeKey' => $codeKey])
+            ->exists();
     }
 
     private static function anyCaseCondition(string $codeKey): Expression

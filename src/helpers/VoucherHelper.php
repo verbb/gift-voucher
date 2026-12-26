@@ -5,10 +5,15 @@ use verbb\giftvoucher\GiftVoucher;
 use verbb\giftvoucher\elements\Voucher;
 
 use Craft;
+use craft\db\Query;
+use craft\db\Table;
+use craft\elements\NestedElementManager;
+use craft\events\DuplicateNestedElementsEvent;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Localization;
 use craft\web\Request;
 
+use yii\base\Event;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
@@ -63,6 +68,48 @@ class VoucherHelper
         return $voucher;
     }
 
+    /**
+     * Duplicates a voucher, then points the posted fields at the copy's own Matrix blocks. Craft finds posted blocks by UID, and the
+     * page has the original's. Blocks it can't find are made again from the form, without their cards, addresses or other sites' content.
+     */
+    public static function duplicateFromPost(Voucher $voucher, Request $request): Voucher
+    {
+        $newIds = [];
+        $collectIds = static function(DuplicateNestedElementsEvent $event) use (&$newIds): void {
+            $newIds += $event->newElementIds;
+        };
+
+        // Craft triggers this for each nested field, including the ones inside other blocks and on other sites
+        Event::on(NestedElementManager::class, NestedElementManager::EVENT_AFTER_DUPLICATE_NESTED_ELEMENTS, $collectIds);
+
+        try {
+            $copy = Craft::$app->getElements()->duplicateElement($voucher);
+        } finally {
+            Event::off(NestedElementManager::class, NestedElementManager::EVENT_AFTER_DUPLICATE_NESTED_ELEMENTS, $collectIds);
+        }
+
+        $fields = $request->getBodyParam('fields');
+
+        if ($newIds && is_array($fields)) {
+            $uids = (new Query())
+                ->select(['id', 'uid'])
+                ->from(Table::ELEMENTS)
+                ->where(['id' => [...array_keys($newIds), ...array_values($newIds)]])
+                ->pairs();
+            $newUids = [];
+
+            foreach ($newIds as $oldId => $newId) {
+                // Blocks are keyed as `uid:…`, while their order is a list of UIDs
+                $newUids[$uids[$oldId]] = $uids[$newId];
+                $newUids["uid:$uids[$oldId]"] = "uid:$uids[$newId]";
+            }
+
+            $request->setBodyParams(['fields' => self::_replaceUids($fields, $newUids)] + $request->getBodyParams());
+        }
+
+        return $copy;
+    }
+
     public static function populateVoucherFromPost(Voucher $voucher = null, Request $request = null): Voucher
     {
         if ($request === null) {
@@ -75,7 +122,13 @@ class VoucherHelper
 
         $voucher->enabled = (bool)$request->getBodyParam('enabled');
 
-        $voucher->price = (Localization::normalizeNumber($request->getBodyParam('price', 0))) ?: 0;
+        // Without a posted price, an existing voucher keeps its own and a new one gets 0. A blank price becomes null, for the `required` rule to report.
+        $postedPrice = $request->getBodyParam('price', $voucher->id ? $voucher->price : 0);
+        $price = self::_normalizePrice($postedPrice);
+        $voucher->price = $price === false ? null : $price;
+
+        // Text that isn't a number can't go into `price`, so the voucher keeps it apart, to report and to show in the form again
+        $voucher->setInvalidPrice($price === false ? $postedPrice : null);
         $voucher->sku = $request->getBodyParam('sku');
 
         $voucher->customAmount = (bool)$request->getBodyParam('customAmount');
@@ -105,13 +158,42 @@ class VoucherHelper
 
         // Last checks
         if (empty($voucher->sku)) {
-            $voucherType = $voucher->getType();
-
-            if ($voucherType->skuFormat) {
-                $voucher->sku = GiftVoucher::$plugin->getTemplates()->renderSandboxedObjectTemplate($voucherType->skuFormat, $voucher);
-            }
+            $voucher->generateSku();
         }
 
         return $voucher;
+    }
+
+    /**
+     * Prices are entered in the user's formatting locale. Returns null for a blank price and false for input that isn't a number.
+     */
+    private static function _normalizePrice(mixed $value): float|false|null
+    {
+        if (is_string($value)) {
+            $value = Localization::normalizeNumber(trim($value));
+        }
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return is_numeric($value) && is_finite((float)$value) ? (float)$value : false;
+    }
+
+    private static function _replaceUids(array $values, array $newUids): array
+    {
+        $replaced = [];
+
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $value = self::_replaceUids($value, $newUids);
+            } elseif (is_string($value)) {
+                $value = $newUids[$value] ?? $value;
+            }
+
+            $replaced[$newUids[$key] ?? $key] = $value;
+        }
+
+        return $replaced;
     }
 }

@@ -40,11 +40,14 @@ namespace craft\commerce\elements {
 namespace verbb\giftvoucher\elements {
     class Code
     {
+        // Disabled and deleted codes aren't found by the lookup.
+        public static array $usable = ['GOOD', 'OTHER'];
+
         public function __construct(public string $codeKey) {}
 
         public static function findOne($criteria): ?self
         {
-            return in_array($criteria['codeKey'] ?? null, ['GOOD', 'OTHER'], true) ? new self($criteria['codeKey']) : null;
+            return in_array($criteria['codeKey'] ?? null, self::$usable, true) ? new self($criteria['codeKey']) : null;
         }
     }
 }
@@ -52,6 +55,7 @@ namespace verbb\giftvoucher\elements {
 namespace {
     use craft\commerce\elements\Order;
     use craft\helpers\Session as SessionHelper;
+    use verbb\giftvoucher\elements\Code;
     use verbb\giftvoucher\storage\Session;
 
     foreach (['helpers/CodeHelper', 'storage/CodeStorageInterface', 'storage/Session'] as $file) {
@@ -139,6 +143,21 @@ namespace {
     $app = reset_fixture(false);
     $app->console = true;
     check('Console request: add fails without saving or starting a session', !$storage->add('GOOD', $cart) && $app->saves === [] && !SessionHelper::$started);
+
+    // A code that was disabled or deleted while it was on the cart can still be removed.
+    $app = reset_fixture(true);
+    $cart = new Order();
+    $cart->id = 7;
+    $storage->add('GOOD', $cart);
+    $storage->add('OTHER', $cart);
+    Code::$usable = ['OTHER'];
+    check('Disabled code: listed until it is removed', $storage->getCodeKeys($cart) === ['GOOD', 'OTHER']);
+    check('Disabled code: an unknown key removes nothing', !$storage->remove('MISSING', $cart) && $storage->getCodeKeys($cart) === ['GOOD', 'OTHER']);
+    check('Disabled code: remove succeeds', $storage->remove('GOOD', $cart));
+    check('Disabled code: only that code is removed', array_values($storage->getCodeKeys($cart)) === ['OTHER']);
+    check('Disabled code: removing it again reports false', !$storage->remove('GOOD', $cart));
+    Code::$usable = ['GOOD', 'OTHER'];
+    check('Enabled code: removed by element', $storage->remove(new Code('OTHER'), $cart) && $storage->getCodeKeys($cart) === []);
 
     // Reads, removal and clearing keep their existing no-session behaviour.
     $app = reset_fixture(false);

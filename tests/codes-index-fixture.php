@@ -1,6 +1,6 @@
 <?php
 // Run against a development Craft application with Commerce and Gift Voucher installed.
-// Checks that the voucher codes index loads the Order column's orders together, not with a query per row.
+// Checks that the voucher codes index loads the Order, Voucher and Voucher Type columns' elements together, not with a query per row.
 $craftPath = getenv('GIFT_VOUCHER_TEST_CRAFT');
 $voucherId = (int)getenv('GIFT_VOUCHER_TEST_VOUCHER_ID');
 if (!$craftPath || !$voucherId) {
@@ -12,6 +12,7 @@ $app = require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
 use craft\commerce\Plugin as Commerce;
 use craft\commerce\elements\Order;
 use verbb\giftvoucher\elements\Code;
+use verbb\giftvoucher\elements\Voucher;
 use yii\log\Logger;
 
 function check(string $name, bool $condition): void
@@ -28,17 +29,20 @@ $db->enableProfiling = true;
 $db->getSchema()->getTableSchema('{{%commerce_orders}}');
 $logger = Craft::getLogger();
 $logger->flushInterval = 0;
-$orderQueries = static function(callable $callback) use ($logger): array {
+$countQueries = static function(callable $callback, string $search) use ($logger): array {
     $start = count($logger->messages);
     $result = $callback();
     $count = 0;
     foreach (array_slice($logger->messages, $start) as $message) {
-        if ($message[1] === Logger::LEVEL_PROFILE_BEGIN && $message[2] === 'yii\db\Command::query' && str_starts_with(ltrim($message[0]), 'SELECT') && str_contains($message[0], 'commerce_orders')) {
+        if ($message[1] === Logger::LEVEL_PROFILE_BEGIN && $message[2] === 'yii\db\Command::query' && str_starts_with(ltrim($message[0]), 'SELECT') && str_contains($message[0], $search)) {
             $count++;
         }
     }
     return [$result, $count];
 };
+$orderQueries = static fn(callable $callback): array => $countQueries($callback, 'commerce_orders');
+// Code queries join the vouchers table as well, but only voucher queries select this column.
+$voucherQueries = static fn(callable $callback): array => $countQueries($callback, 'customAmount');
 
 $transaction = $db->beginTransaction();
 try {
@@ -83,6 +87,46 @@ try {
         check('Order column: row ' . $index . ' links to its order', str_contains($html[$index], htmlspecialchars($url)));
     }
     check('Order column: a code without an order shows a dash', $html[5] === '-');
+
+    // The index shows vouchers of every status, so none of them may need a query of their own.
+    $typeId = Voucher::find()->id($voucherId)->status(null)->one()->typeId;
+    foreach (['live' => [], 'expired' => ['expiryDate' => new DateTime('-1 day')], 'disabled' => ['enabled' => false]] as $status => $config) {
+        $voucher = new Voucher($config + [
+            'typeId' => $typeId,
+            'title' => 'Codes index ' . $status,
+            'sku' => 'CODES-INDEX-' . bin2hex(random_bytes(6)),
+            'price' => 10,
+            'enabled' => true,
+            'postDate' => new DateTime('-2 days'),
+            'taxCategoryId' => Commerce::getInstance()->getTaxCategories()->getDefaultTaxCategory()->id,
+            'shippingCategoryId' => Commerce::getInstance()->getShippingCategories()->getDefaultShippingCategory($storeId)->id,
+        ]);
+        if (!Craft::$app->getElements()->saveElement($voucher)) {
+            throw new RuntimeException(json_encode($voucher->getErrors()));
+        }
+        $ids = [];
+        for ($i = 0; $i < 5; $i++) {
+            $code = new Code(['voucherId' => $voucher->id, 'codeKey' => 'CODES-INDEX-' . bin2hex(random_bytes(6)), 'originalAmount' => 10, 'currentAmount' => 10, 'enabled' => true]);
+            if (!Craft::$app->getElements()->saveElement($code)) {
+                throw new RuntimeException(json_encode($code->getErrors()));
+            }
+            $ids[] = $code->id;
+        }
+
+        foreach ([['voucher'], ['voucherType'], ['voucher', 'voucherType']] as $attributes) {
+            [$rows, $queries] = $voucherQueries(static function() use ($ids, $attributes): array {
+                $query = Code::find()->id($ids)->status(null);
+                foreach ($attributes as $attribute) {
+                    (new ReflectionMethod(Code::class, 'prepElementQueryForTableAttribute'))->invoke(null, $query, $attribute);
+                }
+
+                return array_map(static fn(Code $code): array => array_map(static fn(string $attribute): string => $code->getAttributeHtml($attribute), $attributes), $query->all());
+            });
+            $label = implode(' and ', $attributes) . ', ' . $status . ' voucher';
+            check($label . ': one voucher query for all rows', $queries === 1);
+            check($label . ': every row has its value', count($rows) === 5 && !array_filter($rows, static fn(array $row): bool => (bool)array_filter($row, static fn(string $html): bool => in_array(trim($html), ['', '-', '?'], true))));
+        }
+    }
 } finally {
     $transaction->rollBack();
 }

@@ -49,17 +49,20 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
             $this->_orderTotal = $this->_getItemTotalWithoutShipping($order);
         }
 
+        $this->_orderTotal = $this->_removeRemainder($this->_orderTotal, $order);
+
         // Code storage controls the cart UI; durable reservations protect the value once payment starts.
         $giftVoucherCodes = GiftVoucher::$plugin->getCodeStorage()->getCodeKeys($order);
 
-        if (!$giftVoucherCodes || count($giftVoucherCodes) == 0) {
-            // Code storage is cleared once an order completes, so rebuild a completed order's vouchers from the value
-            // it holds or has already redeemed. Otherwise recalculating it in the control panel drops value the codes
-            // have already given up.
-            if ($order->isCompleted) {
-                return $this->_getCompletedOrderAdjustments($order);
-            }
+        // Rebuild a completed order's vouchers from the value it holds or has already redeemed. Otherwise recalculating
+        // it in the control panel drops value the codes have already given up. Code storage is usually empty by now, but
+        // can still have the codes when a webhook completed the order, and they'd be checked against balances already
+        // spent. An order that's still completing may not hold anything yet, so it keeps using its stored codes.
+        if ($order->isCompleted && (!$giftVoucherCodes || $this->_isSavedAsCompleted($order))) {
+            return $this->_getCompletedOrderAdjustments($order);
+        }
 
+        if (!$giftVoucherCodes || count($giftVoucherCodes) == 0) {
             return [];
         }
 
@@ -86,7 +89,8 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
                 ->where(Db::parseParam('code', Db::escapeParam($order->couponCode), caseInsensitive: true))
                 ->all();
 
-            $discounts = Commerce::getInstance()->getDiscounts()->getAllDiscounts();
+            // Without a store, Commerce uses the current site's, which in the control panel is the primary site's store
+            $discounts = Commerce::getInstance()->getDiscounts()->getAllDiscounts($order->storeId);
 
             foreach ($coupons as $coupon) {
                 // Use Commerce's own comparison, as database collations can also match accents or trailing spaces
@@ -160,14 +164,32 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
             $adjustment->amount = $availableAmount * -1;
         }
 
-        $this->_orderTotal += $adjustment->amount;
+        $this->_orderTotal = $this->_removeRemainder($this->_orderTotal + $adjustment->amount, $order);
 
         return $adjustment;
+    }
+
+    private function _isSavedAsCompleted(Order $order): bool
+    {
+        // Commerce sets `isCompleted` before its `beforeCompleteOrder` event, and saves it afterwards.
+        return (new Query())
+            ->from(Table::ORDERS)
+            ->where(['id' => $order->id, 'isCompleted' => true])
+            ->exists();
     }
 
     private function _getCompletedOrderAdjustments(Order $order): array
     {
         $adjustments = [];
+
+        // Use the value of permanently deleted codes first, as it's the only value a reduced order can't return.
+        foreach (GiftVoucher::$plugin->getReservations()->getDeletedCodeAdjustments($order) as $adjustment) {
+            $adjustment->amount = max($adjustment->amount, max($this->_orderTotal, 0) * -1);
+
+            $this->_orderTotal = $this->_removeRemainder($this->_orderTotal + $adjustment->amount, $order);
+
+            $adjustments[] = $adjustment;
+        }
 
         foreach (GiftVoucher::$plugin->getReservations()->getOrderCodes($order) as $orderCode) {
             $voucherCode = $orderCode['code'];
@@ -190,7 +212,7 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
             // Keep the same limit as checkout, so a reduced order isn't taken below zero.
             $adjustment->amount = min($orderCode['amount'], max($this->_orderTotal, 0)) * -1;
 
-            $this->_orderTotal += $adjustment->amount;
+            $this->_orderTotal = $this->_removeRemainder($this->_orderTotal + $adjustment->amount, $order);
 
             $adjustments[] = $adjustment;
         }
@@ -209,5 +231,24 @@ class GiftVoucherAdjuster extends Component implements AdjusterInterface
         }
 
         return $itemTotal;
+    }
+
+    /**
+     * Adding floats can leave a tiny remainder, like 1.8E-15, on an order that's fully covered. The next voucher would
+     * then get an adjustment for it, and Commerce can't read an amount in that format. Before 5.3.13, Commerce adds up
+     * adjustments as floats, and that remainder can be what brings its own total to exactly 0, so it has to stay.
+     */
+    private function _removeRemainder(float $amount, Order $order): float
+    {
+        $commerce = Commerce::getInstance();
+
+        if (version_compare($commerce->getVersion(), '5.3.13', '<')) {
+            return $amount;
+        }
+
+        // Codes are saved with two decimal places, even for a currency that has fewer.
+        $decimals = max($commerce->getCurrencies()->getSubunitFor($order->currency), 2);
+
+        return round($amount, $decimals) == 0 ? 0.0 : $amount;
     }
 }

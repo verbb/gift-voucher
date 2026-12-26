@@ -16,6 +16,8 @@ To deal with the above scenarios, we'll set up two Shipping Categories, "General
 
 Next, ensure every Gift Voucher element you've created is assigned to the "Download" category, by selecting it as the "Shipping Category" when editing the voucher.
 
+If you have more than one store, a voucher's shipping category only applies to the store the category belongs to, which is normally the primary store. Other stores use their default category for vouchers.
+
 Then, we need to assign logic to the Shipping Methods used in our store to use these categories, within certain circumstances. For our example, let's say we have a "$10 Standard Shipping" and "Download" Shipping Method created, where we charge $10 as a flat-rate to any regular orders, but want to provide free shipping when someone is only purchasing gift vouchers.
 
 Go to Commerce → Shipping → Shipping Methods and select "$10 Standard Delivery" (or whatever your method is called). Click the shipping rule required (if you have multiple, you'll need to apply this to all shipping rules) to edit that rule. In the Conditions tab, ensure the following is set for "Shipping Category Conditions":

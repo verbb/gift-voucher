@@ -10,11 +10,15 @@
     value: code.codeKey,
 }) }}
 
+{# The voucher might not be on the current site, which is always the primary site here. Leaving it out would clear the code's voucher when saving. #}
+{% set voucherSiteIds = [craft.app.sites.currentSite.id]|merge(craft.commerce.stores.currentStore.getSites().filter().pluck('id').all()) %}
+{% set voucherQuery = craft.giftVoucher.vouchers.site('*').unique().preferSites(voucherSiteIds).anyStatus() %}
+
 {{ forms.elementSelectField({
     label: 'Voucher' | t('gift-voucher'),
     instructions: 'Select a voucher to be associated with this voucher code.' | t('gift-voucher'),
     elementType: voucherElementType,
-    elements: code.voucherId ? craft.giftVoucher.vouchers.id(code.voucherId).anyStatus().all() : null,
+    elements: code.voucherId ? voucherQuery.id(code.voucherId).all() : null,
     id: 'voucher',
     errors: code.getErrors('voucherId'),
     required: true,
@@ -31,7 +35,7 @@
     {% set amountLabel = 'Current Amount' | t %}
     {% set amountInstruction = 'The unredeemed value of the voucher code. {held} is held by active checkouts, leaving {available} available.' | t('gift-voucher', {
         held: code.getHeldAmount() | commerceCurrency(craft.commerce.paymentCurrencies.getPrimaryPaymentCurrencyIso(), convert=true),
-        available: code.getAvailableAmount() | commerceCurrency(craft.commerce.paymentCurrencies.getPrimaryPaymentCurrencyIso(), convert=true),
+        available: (loadedAmount - code.getHeldAmount()) | commerceCurrency(craft.commerce.paymentCurrencies.getPrimaryPaymentCurrencyIso(), convert=true),
     }) %}
 
     {{ forms.textField({
@@ -45,6 +49,7 @@
     }) }}
 
     <input type="hidden" name="originalAmount" value="{{ code.originalAmount | number }}">
+    <input type="hidden" name="loadedAmount" value="{{ loadedAmount | number }}">
 {% endif %}
 
 {{ forms.textField({
@@ -97,7 +102,7 @@
                         {% endif %}
                     </td>
                     <td class="nowrap">
-                        {{ reservation.amount | commerceCurrency(order ? order.currency : craft.commerce.paymentCurrencies.getPrimaryPaymentCurrencyIso(), convert=true) }}
+                        {{ reservation.amount | commerceCurrency(order ? order.currency : craft.commerce.paymentCurrencies.getPrimaryPaymentCurrencyIso()) }}
                     </td>
                     <td>{{ reservation.transactionHash ?: '—' }}</td>
                     <td class="thin">
@@ -148,7 +153,7 @@
 
                     <td class="nowrap" width="10%">
                         {% if order %}
-                            {{ redemption.amount | commerceCurrency(order.currency, convert=true)
+                            {{ redemption.amount | commerceCurrency(order.currency)
                         }}
                         {% else %}
                             {{ redemption.amount | commerceCurrency(craft.commerce.paymentCurrencies.getPrimaryPaymentCurrencyIso(), convert=true) }}

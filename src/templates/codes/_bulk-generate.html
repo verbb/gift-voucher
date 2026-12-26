@@ -75,6 +75,7 @@
 					id: voucherType.id,
 					name: voucherType.name,
 					handle: voucherType.handle,
+					sites: voucherType.getSiteSettings() | keys,
 				}]) %}
 			{% endfor %}
 			
@@ -106,7 +107,7 @@
 		
 		{{ forms.dateTimeField({
 			label: 'Expiry Date' | t('gift-voucher'),
-			instructions: 'Optionally, enter the date for the voucher codes to expire.',
+			instructions: 'The last day the voucher codes can be used. Leave blank to use the default from the **Voucher Expiry** setting.' | t('gift-voucher'),
 			id: 'expiryDate',
 			name: 'expiryDate',
 			value: null,
