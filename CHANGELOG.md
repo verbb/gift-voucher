@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.27 - 2026-12-28
 
 ### Fixed
 - Fixed dates and numbers in downloaded voucher PDFs using another language's format, when something else had formatted one earlier in the request. Dates and numbers in the PDF's filename now always use the format of the site the link is opened on.
