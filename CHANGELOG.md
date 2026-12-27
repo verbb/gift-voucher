@@ -99,6 +99,7 @@
 - Fixed `Voucher::getPdfUrl()` ignoring its `option` argument. Templates that already pass one will now have it in the link, so check how your PDF template uses it.
 - Fixed an error when opening a voucher PDF link with a list of values as its option.
 - Fixed voucher PDFs attached to emails using the wrong site's voucher content, such as its title and fields, on Commerce 5.4 and earlier.
+- Fixed dates and numbers in downloaded voucher PDFs using another language's format, when something else had formatted one earlier in the request. Dates and numbers in the PDF's filename now always use the format of the site the link is opened on.
 - Fixed the Klaviyo Connect integration not sending a voucher's slug and URL with Klaviyo Connect 7.3 and later.
 - Fixed an error when applying project config changes that delete a voucher type's only site.
 - Fixed an error when rebuilding project config with a voucher type that isn't enabled for every site.
