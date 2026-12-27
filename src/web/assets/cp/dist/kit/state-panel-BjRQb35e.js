@@ -1,4 +1,4 @@
-import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g as d,h as ee,i as f,l as p,m,n as h,o as g,p as _,r as v,s as y,t as b,u as x,v as S,w as C,x as w,y as T}from"./unsafe-html-DIylWw_A.js";var E=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`object`&&Object.defineProperty(e,t,n),n);function D(e,t){return(n,r,i)=>{let a=t=>t.renderRoot?.querySelector(e)??null;if(t){let{get:e,set:t}=typeof r==`object`?n:i??(()=>{let e=Symbol();return{get(){return this[e]},set(t){this[e]=t}}})();return E(n,r,{get(){let n=e.call(this);return n===void 0&&(n=a(this),(n!==null||this.hasUpdated)&&t.call(this,n)),n}})}return E(n,r,{get(){return a(this)}})}}function O(e=`default`){return e===`xxs`||e===`xs`?`xxs`:e===`lg`||e===`xl`?`sm`:`xs`}function k(e=`default`,t){return t||(e===`primary`||e===`secondary`||e===`dashed`||e===`outline`||e===`transparent`?e:`default`)}var A,j=[r,n`
+import{C,D,E,S as e,T as i,_ as t,a,b as n,c,d,f,g,h,i as S,l,m,n as b,o,p,r,s,t as T,u,v,w,x,y}from"./unsafe-html-B5Zik4PA.js";var _=(e,t,n)=>(n.configurable=!0,n.enumerable=!0,Reflect.decorate&&typeof t!=`object`&&Object.defineProperty(e,t,n),n);function O(e,t){return(n,h,i)=>{let D=t=>t.renderRoot?.querySelector(e)??null;if(t){let{get:e,set:t}=typeof h==`object`?n:i??(()=>{let e=Symbol();return{get(){return this[e]},set(t){this[e]=t}}})();return _(n,h,{get(){let n=e.call(this);return n===void 0&&((n=D(this))!==null||this.hasUpdated)&&t.call(this,n),n}})}return _(n,h,{get(){return D(this)}})}}function ee(e=`default`){return e===`xxs`||e===`xs`?`xxs`:e===`lg`||e===`xl`?`sm`:`xs`}function k(e=`default`,t){return t||(e===`primary`||e===`secondary`||e===`dashed`||e===`outline`||e===`transparent`?e:`default`)}var A,j=[e,E`
         @layer pk-component {
             :host {
                 display: block;
@@ -111,9 +111,9 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
                 }
             }
         }
-    `],M=(A=class extends T{constructor(...e){super(...e),this.variant=`default`,this.size=`sm`,this.centered=!1}render(){return i`
+    `],M=(A=class extends y{constructor(...e){super(...e),this.variant=`default`,this.size=`sm`,this.centered=!1}render(){return i`
             <div part="base" class="spinner" aria-hidden="true"></div>
-        `}},A.styles=j,A);s([S({reflect:!0})],M.prototype,`variant`,void 0),s([S({reflect:!0})],M.prototype,`size`,void 0),s([S({reflect:!0})],M.prototype,`tone`,void 0),s([S({type:Boolean,reflect:!0})],M.prototype,`centered`,void 0),M=s([w(`pk-spinner`)],M);var te=n`
+        `}},A.styles=j,A);n([v({reflect:!0})],M.prototype,`variant`,void 0),n([v({reflect:!0})],M.prototype,`size`,void 0),n([v({reflect:!0})],M.prototype,`tone`,void 0),n([v({type:Boolean,reflect:!0})],M.prototype,`centered`,void 0),M=n([x(`pk-spinner`)],M);var N=E`
     @layer pk-component {
         slot[name='start']::slotted(svg),
         slot[name='end']::slotted(svg) {
@@ -126,14 +126,7 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
             overflow: visible;
         }
     }
-`;function ne(e,r=`var(--pk-btn-radius, var(--pk-radius-lg))`){let i=t(e),a=t(r);return n`
-        ${i} {
-            border-top-left-radius: var(--pk-bg-start-start-radius, ${a});
-            border-top-right-radius: var(--pk-bg-start-end-radius, ${a});
-            border-bottom-left-radius: var(--pk-bg-end-start-radius, ${a});
-            border-bottom-right-radius: var(--pk-bg-end-end-radius, ${a});
-        }
-    `}function N(){return n`
+`,P=class extends T{};P.directiveName=`unsafeSVG`,P.resultType=2;var F=r(P),I=r(class extends S{constructor(e){if(super(e),e.type!==a.ATTRIBUTE||e.name!==`class`||e.strings?.length>2)throw Error("`classMap()` can only be used in the `class` attribute and must be the only part in the attribute.")}render(e){return` `+Object.keys(e).filter(t=>e[t]).join(` `)+` `}update(e,[t]){if(this.st===void 0){this.st=new Set,e.strings!==void 0&&(this.nt=new Set(e.strings.join(` `).split(/\s/).filter(e=>e!==``)));for(let e in t)t[e]&&!this.nt?.has(e)&&this.st.add(e);return this.render(t)}let n=e.element.classList;for(let e of this.st)e in t||(n.remove(e),this.st.delete(e));for(let e in t){let h=!!t[e];h===this.st.has(e)||this.nt?.has(e)||(h?(n.add(e),this.st.add(e)):(n.remove(e),this.st.delete(e)))}return w}}),L,R=[e,N,E`
         :host([data-pk-group-orientation='horizontal']:not([data-pk-group-item-first]):not([data-pk-group-item-last])) {
             --pk-bg-start-start-radius: 0;
             --pk-bg-start-end-radius: 0;
@@ -167,7 +160,14 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
             --pk-bg-start-start-radius: 0;
             --pk-bg-start-end-radius: 0;
         }
-    `}function P(){return n`
+    `,function(e,t=`var(--pk-btn-radius, var(--pk-radius-lg))`){let n=D(e),h=D(t);return E`
+        ${n} {
+            border-top-left-radius: var(--pk-bg-start-start-radius, ${h});
+            border-top-right-radius: var(--pk-bg-start-end-radius, ${h});
+            border-bottom-left-radius: var(--pk-bg-end-start-radius, ${h});
+            border-bottom-right-radius: var(--pk-bg-end-end-radius, ${h});
+        }
+    `}(`.button`),E`
         :host([data-pk-group-orientation='horizontal'][data-pk-group-join][variant='outline']),
         :host([data-pk-group-orientation='horizontal'][data-pk-group-join][variant='dashed']) {
             margin-inline-start: var(--pk-bg-horizontal-indent-outlined, 0);
@@ -219,33 +219,33 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
         :host([data-pk-group-orientation='vertical'][data-pk-group-internal-trail][variant='default']) {
             margin-block-end: var(--pk-btn-group-gap, 1px) !important;
         }
-    `}function F(e){let r=t(e);return n`
-        :host([data-pk-group-orientation='horizontal'][data-pk-group-join]:not([data-pk-group-divider])) ${r} {
+    `,function(e){let t=D(e);return E`
+        :host([data-pk-group-orientation='horizontal'][data-pk-group-join]:not([data-pk-group-divider])) ${t} {
             border-left-width: 0;
         }
 
-        :host([data-pk-group-orientation='vertical'][data-pk-group-join]:not([data-pk-group-divider])) ${r} {
+        :host([data-pk-group-orientation='vertical'][data-pk-group-join]:not([data-pk-group-divider])) ${t} {
             border-top-width: 0;
         }
 
-        :host([data-pk-group-orientation='horizontal'][data-pk-group-divider]:not([variant='outline']):not([variant='dashed'])) ${r} {
+        :host([data-pk-group-orientation='horizontal'][data-pk-group-divider]:not([variant='outline']):not([variant='dashed'])) ${t} {
             border-left-width: 0;
         }
 
-        :host([data-pk-group-orientation='vertical'][data-pk-group-divider]:not([variant='outline']):not([variant='dashed'])) ${r} {
+        :host([data-pk-group-orientation='vertical'][data-pk-group-divider]:not([variant='outline']):not([variant='dashed'])) ${t} {
             border-top-width: 0;
         }
 
-        :host([data-pk-group-orientation='horizontal'][data-pk-group-internal-trail][variant='outline']) ${r},
-        :host([data-pk-group-orientation='horizontal'][data-pk-group-internal-trail][variant='dashed']) ${r} {
+        :host([data-pk-group-orientation='horizontal'][data-pk-group-internal-trail][variant='outline']) ${t},
+        :host([data-pk-group-orientation='horizontal'][data-pk-group-internal-trail][variant='dashed']) ${t} {
             border-right-width: 0;
         }
 
-        :host([data-pk-group-orientation='vertical'][data-pk-group-internal-trail][variant='outline']) ${r},
-        :host([data-pk-group-orientation='vertical'][data-pk-group-internal-trail][variant='dashed']) ${r} {
+        :host([data-pk-group-orientation='vertical'][data-pk-group-internal-trail][variant='outline']) ${t},
+        :host([data-pk-group-orientation='vertical'][data-pk-group-internal-trail][variant='dashed']) ${t} {
             border-bottom-width: 0;
         }
-    `}var I=class extends b{};I.directiveName=`unsafeSVG`,I.resultType=2;var L=v(I),R=v(class extends f{constructor(e){if(super(e),e.type!==o.ATTRIBUTE||e.name!==`class`||e.strings?.length>2)throw Error("`classMap()` can only be used in the `class` attribute and must be the only part in the attribute.")}render(e){return` `+Object.keys(e).filter(t=>e[t]).join(` `)+` `}update(e,[t]){if(this.st===void 0){this.st=new Set,e.strings!==void 0&&(this.nt=new Set(e.strings.join(` `).split(/\s/).filter(e=>e!==``)));for(let e in t)t[e]&&!this.nt?.has(e)&&this.st.add(e);return this.render(t)}let n=e.element.classList;for(let e of this.st)e in t||(n.remove(e),this.st.delete(e));for(let e in t){let r=!!t[e];r===this.st.has(e)||this.nt?.has(e)||(r?(n.add(e),this.st.add(e)):(n.remove(e),this.st.delete(e)))}return C}}),z,B=[r,te,N(),ne(`.button`),P(),F(`.button`),n`
+    `}(`.button`),E`
         @layer pk-component {
             :host {
                 font-family: var(--pk-font-family);
@@ -696,6 +696,7 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
             }
 
             :host([variant='link']) .button:focus-visible {
+                --_focus-outline-offset: 1px;
                 box-shadow: none;
                 text-decoration: underline;
             }
@@ -843,20 +844,20 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
                 border-bottom-width: 0;
             }
         }
-    `],V=u(ee),H=(z=class extends T{constructor(...e){super(...e),this.variant=`default`,this.size=`default`,this.disabled=!1,this.loading=!1,this.withCaret=!1,this.groupTrigger=!1,this.icon=!1,this.title=``,this.ariaLabel=null,this.ariaPressed=null,this.ariaExpanded=null,this.ariaHasPopup=null,this.type=`button`,this.hasDefaultSlotContent=!1,this.hasStartSlotContent=!1,this.hasEndSlotContent=!1,this.startSlotChanged=e=>{this.iconSlotChanged(e,`start`)},this.endSlotChanged=e=>{this.iconSlotChanged(e,`end`)},this.handleHostClick=e=>{if(this.disabled||this.loading||this.href||this.type!==`submit`&&this.type!==`reset`)return;let t=this.resolveAssociatedForm();t&&(e.preventDefault(),e.stopPropagation(),this.type===`reset`?t.reset():typeof t.requestSubmit==`function`?t.requestSubmit():t.dispatchEvent(new Event(`submit`,{bubbles:!0,cancelable:!0})))}}defaultSlotChanged(e){let t=e.target;this.hasDefaultSlotContent=t.assignedNodes({flatten:!0}).some(e=>e.nodeType===Node.TEXT_NODE?e.textContent?.trim():e.nodeType===Node.ELEMENT_NODE)}iconSlotChanged(e,t){let n=e.target.assignedNodes({flatten:!0}).some(e=>e.nodeType===Node.TEXT_NODE?e.textContent?.trim():e.nodeType===Node.ELEMENT_NODE);t===`start`?this.hasStartSlotContent=n:this.hasEndSlotContent=n}buttonClasses(){return R({button:!0,"has-label":this.hasDefaultSlotContent,loading:this.loading,caret:this.withCaret,"group-trigger":this.groupTrigger})}connectedCallback(){super.connectedCallback(),this.setAttribute(`data-slot`,`button`),this.addEventListener(`click`,this.handleHostClick)}disconnectedCallback(){this.removeEventListener(`click`,this.handleHostClick),super.disconnectedCallback()}resolveAssociatedForm(){let e=(this.form||this.getAttribute(`form`)||``).trim();if(e){let t=this.ownerDocument?.getElementById(e);if(t instanceof HTMLFormElement&&t.id!==`main`)return t}let t=this.closest(`form`);return t&&t.id!==`main`?t:null}render(){let t=this.spinnerSize||O(this.size),n=k(this.variant,this.spinnerVariant),r=!!this.href,a=this.ariaLabel||this.title||``;return i`
-            ${r?i`
+    `],z=f(h),B=(L=class extends y{constructor(...e){super(...e),this.variant=`default`,this.size=`default`,this.disabled=!1,this.loading=!1,this.withCaret=!1,this.groupTrigger=!1,this.icon=!1,this.title=``,this.ariaLabel=null,this.ariaPressed=null,this.ariaExpanded=null,this.ariaHasPopup=null,this.type=`button`,this.hasDefaultSlotContent=!1,this.hasStartSlotContent=!1,this.hasEndSlotContent=!1,this.startSlotChanged=e=>{this.iconSlotChanged(e,`start`)},this.endSlotChanged=e=>{this.iconSlotChanged(e,`end`)},this.handleHostClick=e=>{if(this.disabled||this.loading||this.href||this.type!==`submit`&&this.type!==`reset`)return;let t=this.resolveAssociatedForm();t&&(e.preventDefault(),e.stopPropagation(),this.type===`reset`?t.reset():typeof t.requestSubmit==`function`?t.requestSubmit():t.dispatchEvent(new Event(`submit`,{bubbles:!0,cancelable:!0})))}}defaultSlotChanged(e){let t=e.target;this.hasDefaultSlotContent=t.assignedNodes({flatten:!0}).some(e=>e.nodeType===Node.TEXT_NODE?e.textContent?.trim():e.nodeType===Node.ELEMENT_NODE)}iconSlotChanged(e,t){let n=e.target.assignedNodes({flatten:!0}).some(e=>e.nodeType===Node.TEXT_NODE?e.textContent?.trim():e.nodeType===Node.ELEMENT_NODE);t===`start`?this.hasStartSlotContent=n:this.hasEndSlotContent=n}buttonClasses(){return I({button:!0,"has-label":this.hasDefaultSlotContent,loading:this.loading,caret:this.withCaret,"group-trigger":this.groupTrigger})}connectedCallback(){super.connectedCallback(),this.setAttribute(`data-slot`,`button`),this.addEventListener(`click`,this.handleHostClick)}disconnectedCallback(){this.removeEventListener(`click`,this.handleHostClick),super.disconnectedCallback()}resolveAssociatedForm(){let e=(this.form||this.getAttribute(`form`)||``).trim();if(e){let t=this.ownerDocument?.getElementById(e);if(t instanceof HTMLFormElement&&t.id!==`main`)return t}let t=this.closest(`form`);return t&&t.id!==`main`?t:null}render(){let e=this.spinnerSize||ee(this.size),t=k(this.variant,this.spinnerVariant),n=!!this.href,h=this.ariaLabel||this.title||``;return i`
+            ${n?i`
                     <a
                         part="base"
                         class=${this.buttonClasses()}
                         href=${this.href}
-                        target=${this.target??e}
-                        rel=${this.rel??e}
-                        aria-label=${a||e}
-                        aria-pressed=${this.ariaPressed??e}
-                        aria-expanded=${this.ariaExpanded??e}
-                        aria-haspopup=${this.ariaHasPopup??e}
+                        target=${this.target??C}
+                        rel=${this.rel??C}
+                        aria-label=${h||C}
+                        aria-pressed=${this.ariaPressed??C}
+                        aria-expanded=${this.ariaExpanded??C}
+                        aria-haspopup=${this.ariaHasPopup??C}
                     >
-                        ${this.renderInner(t,n)}
+                        ${this.renderInner(e,t)}
                     </a>
                 `:i`
                     <button
@@ -864,44 +865,44 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
                         class=${this.buttonClasses()}
                         type=${this.type}
                         ?disabled=${this.disabled}
-                        aria-disabled=${this.disabled?`true`:e}
-                        aria-busy=${this.loading?`true`:e}
-                        aria-label=${a||e}
-                        aria-pressed=${this.ariaPressed??e}
-                        aria-expanded=${this.ariaExpanded??e}
-                        aria-haspopup=${this.ariaHasPopup??e}
-                        name=${this.name??e}
-                        value=${this.value??e}
+                        aria-disabled=${this.disabled?`true`:C}
+                        aria-busy=${this.loading?`true`:C}
+                        aria-label=${h||C}
+                        aria-pressed=${this.ariaPressed??C}
+                        aria-expanded=${this.ariaExpanded??C}
+                        aria-haspopup=${this.ariaHasPopup??C}
+                        name=${this.name??C}
+                        value=${this.value??C}
                     >
-                        ${this.renderInner(t,n)}
+                        ${this.renderInner(e,t)}
                     </button>
                 `}
-        `}renderInner(t,n){return i`
+        `}renderInner(e,t){return i`
             <span
-                class=${R({"icon-slot":!0,"icon-slot--start":!0,"icon-slot--has-content":this.hasStartSlotContent})}
+                class=${I({"icon-slot":!0,"icon-slot--start":!0,"icon-slot--has-content":this.hasStartSlotContent})}
             >
                 <slot name="start" @slotchange=${this.startSlotChanged}></slot>
             </span>
             ${this.loading?i`
                     <pk-spinner
-                        variant=${n}
-                        size=${t}
-                        tone=${this.spinnerTone??e}
+                        variant=${t}
+                        size=${e}
+                        tone=${this.spinnerTone??C}
                         centered
                     ></pk-spinner>
-                `:e}
+                `:C}
             <span
-                class=${R({label:!0,"is-empty":!this.hasDefaultSlotContent,loading:this.loading})}
+                class=${I({label:!0,"is-empty":!this.hasDefaultSlotContent,loading:this.loading})}
             >
                 <slot @slotchange=${this.defaultSlotChanged}></slot>
             </span>
             <span
-                class=${R({"icon-slot":!0,"icon-slot--end":!0,"icon-slot--has-content":this.hasEndSlotContent})}
+                class=${I({"icon-slot":!0,"icon-slot--end":!0,"icon-slot--has-content":this.hasEndSlotContent})}
             >
                 <slot name="end" @slotchange=${this.endSlotChanged}></slot>
             </span>
-            ${this.withCaret||this.groupTrigger?i`<span part="caret" class="caret">${L(V)}</span>`:e}
-        `}},z.shadowRootOptions={mode:`open`,delegatesFocus:!0},z.styles=B,z);s([S({reflect:!0})],H.prototype,`variant`,void 0),s([S({reflect:!0})],H.prototype,`size`,void 0),s([S({type:Boolean,reflect:!0})],H.prototype,`disabled`,void 0),s([S({type:Boolean,reflect:!0})],H.prototype,`loading`,void 0),s([S({reflect:!0,attribute:`spinner-size`})],H.prototype,`spinnerSize`,void 0),s([S({reflect:!0,attribute:`spinner-variant`})],H.prototype,`spinnerVariant`,void 0),s([S({reflect:!0,attribute:`spinner-tone`})],H.prototype,`spinnerTone`,void 0),s([S({type:Boolean,reflect:!0,attribute:`with-caret`})],H.prototype,`withCaret`,void 0),s([S({type:Boolean,reflect:!0,attribute:`group-trigger`})],H.prototype,`groupTrigger`,void 0),s([S({type:Boolean,reflect:!0})],H.prototype,`icon`,void 0),s([S()],H.prototype,`href`,void 0),s([S()],H.prototype,`target`,void 0),s([S()],H.prototype,`rel`,void 0),s([S()],H.prototype,`name`,void 0),s([S()],H.prototype,`value`,void 0),s([S()],H.prototype,`title`,void 0),s([S({attribute:`aria-label`})],H.prototype,`ariaLabel`,void 0),s([S({attribute:`aria-pressed`})],H.prototype,`ariaPressed`,void 0),s([S({attribute:`aria-expanded`})],H.prototype,`ariaExpanded`,void 0),s([S({attribute:`aria-haspopup`})],H.prototype,`ariaHasPopup`,void 0),s([S()],H.prototype,`type`,void 0),s([S({reflect:!0})],H.prototype,`form`,void 0),s([a()],H.prototype,`hasDefaultSlotContent`,void 0),s([a()],H.prototype,`hasStartSlotContent`,void 0),s([a()],H.prototype,`hasEndSlotContent`,void 0),H=s([w(`pk-button`)],H);var U,W=n`
+            ${this.withCaret||this.groupTrigger?i`<span part="caret" class="caret">${F(z)}</span>`:C}
+        `}},L.shadowRootOptions={mode:`open`,delegatesFocus:!0},L.styles=R,L);n([v({reflect:!0})],B.prototype,`variant`,void 0),n([v({reflect:!0})],B.prototype,`size`,void 0),n([v({type:Boolean,reflect:!0})],B.prototype,`disabled`,void 0),n([v({type:Boolean,reflect:!0})],B.prototype,`loading`,void 0),n([v({reflect:!0,attribute:`spinner-size`})],B.prototype,`spinnerSize`,void 0),n([v({reflect:!0,attribute:`spinner-variant`})],B.prototype,`spinnerVariant`,void 0),n([v({reflect:!0,attribute:`spinner-tone`})],B.prototype,`spinnerTone`,void 0),n([v({type:Boolean,reflect:!0,attribute:`with-caret`})],B.prototype,`withCaret`,void 0),n([v({type:Boolean,reflect:!0,attribute:`group-trigger`})],B.prototype,`groupTrigger`,void 0),n([v({type:Boolean,reflect:!0})],B.prototype,`icon`,void 0),n([v()],B.prototype,`href`,void 0),n([v()],B.prototype,`target`,void 0),n([v()],B.prototype,`rel`,void 0),n([v()],B.prototype,`name`,void 0),n([v()],B.prototype,`value`,void 0),n([v()],B.prototype,`title`,void 0),n([v({attribute:`aria-label`})],B.prototype,`ariaLabel`,void 0),n([v({attribute:`aria-pressed`})],B.prototype,`ariaPressed`,void 0),n([v({attribute:`aria-expanded`})],B.prototype,`ariaExpanded`,void 0),n([v({attribute:`aria-haspopup`})],B.prototype,`ariaHasPopup`,void 0),n([v()],B.prototype,`type`,void 0),n([v({reflect:!0})],B.prototype,`form`,void 0),n([t()],B.prototype,`hasDefaultSlotContent`,void 0),n([t()],B.prototype,`hasStartSlotContent`,void 0),n([t()],B.prototype,`hasEndSlotContent`,void 0),B=n([x(`pk-button`)],B);var V,H=E`
     @layer pk-component {
         :host {
             display: inline-block;
@@ -966,7 +967,7 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
             color: var(--pk-color-gray-800);
         }
     }
-`,G=l(x.check).replace(`<svg`,`<svg slot="start" part="success-icon"`),K=l(x.copy).replace(`<svg`,`<svg slot="start" part="copy-icon"`),q=2e3,J=(U=class extends T{constructor(...e){super(...e),this.hasSlotController=new d(this,`icon`),this.value=``,this.from=``,this.disabled=!1,this.variant=`transparent`,this.ariaLabel=`Copy`,this.copiedLabel=`Copied`,this.copied=!1,this.resetCopied=()=>{this.copied=!1}}disconnectedCallback(){window.clearTimeout(this.resetTimer),super.disconnectedCallback()}scheduleReset(){window.clearTimeout(this.resetTimer),this.resetTimer=window.setTimeout(this.resetCopied,q)}async copy(){if(this.disabled)return;let e=this.getRootNode(),t=p(e,this.from,this.value);if(t==null||t===``)this.dispatchEvent(new g);else try{await c(t),this.copied=!0,this.scheduleReset(),this.dispatchEvent(new y(t))}catch{this.dispatchEvent(new g)}}render(){let e=this.getAttribute(`slot`)===`end`;return i`
+`,U=d(u.check).replace(`<svg`,`<svg slot="start" part="success-icon"`),W=d(u.copy).replace(`<svg`,`<svg slot="start" part="copy-icon"`),G=2e3,K=(V=class extends y{constructor(...e){super(...e),this.hasSlotController=new g(this,`icon`),this.value=``,this.from=``,this.disabled=!1,this.variant=`transparent`,this.ariaLabel=`Copy`,this.copiedLabel=`Copied`,this.copied=!1,this.resetCopied=()=>{this.copied=!1}}disconnectedCallback(){window.clearTimeout(this.resetTimer),super.disconnectedCallback()}scheduleReset(){window.clearTimeout(this.resetTimer),this.resetTimer=window.setTimeout(this.resetCopied,G)}async copy(){if(this.disabled)return;let e=this.getRootNode(),t=l(e,this.from,this.value);if(t==null||t===``)this.dispatchEvent(new o);else try{await c(t),this.copied=!0,this.scheduleReset(),this.dispatchEvent(new s(t))}catch{this.dispatchEvent(new o)}}render(){let e=this.getAttribute(`slot`)===`end`;return i`
             <pk-button
                 part="button"
                 variant=${e?`none`:this.variant}
@@ -976,9 +977,9 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
                 ?disabled=${this.disabled}
                 @click=${this.copy}
             >
-                ${this.copied?h(G):this.hasSlotController.test(`icon`)?i`<slot name="icon" slot="start"></slot>`:h(K)}
+                ${this.copied?b(U):this.hasSlotController.test(`icon`)?i`<slot name="icon" slot="start"></slot>`:b(W)}
             </pk-button>
-        `}},U.styles=W,U);s([S()],J.prototype,`value`,void 0),s([S()],J.prototype,`from`,void 0),s([S({type:Boolean,reflect:!0})],J.prototype,`disabled`,void 0),s([S({reflect:!0})],J.prototype,`variant`,void 0),s([S({attribute:`aria-label`})],J.prototype,`ariaLabel`,void 0),s([S({attribute:`copied-label`})],J.prototype,`copiedLabel`,void 0),s([a()],J.prototype,`copied`,void 0),J=s([w(`pk-copy-button`)],J);var Y=class extends T{constructor(...e){super(...e),this.icon=``,this.name=``,this.unsubscribeRegistry=null}connectedCallback(){super.connectedCallback(),this.unsubscribeRegistry=m(()=>{this.requestUpdate()})}disconnectedCallback(){this.unsubscribeRegistry?.(),this.unsubscribeRegistry=null,super.disconnectedCallback()}render(){let t=_(this.icon||this.name);return t?i`${L(u(t,{title:this.label}))}`:e}},X=(Y.styles=n`
+        `}},V.styles=H,V);n([v()],K.prototype,`value`,void 0),n([v()],K.prototype,`from`,void 0),n([v({type:Boolean,reflect:!0})],K.prototype,`disabled`,void 0),n([v({reflect:!0})],K.prototype,`variant`,void 0),n([v({attribute:`aria-label`})],K.prototype,`ariaLabel`,void 0),n([v({attribute:`copied-label`})],K.prototype,`copiedLabel`,void 0),n([t()],K.prototype,`copied`,void 0),K=n([x(`pk-copy-button`)],K);var q=class extends y{constructor(...e){super(...e),this.icon=``,this.name=``,this.unsubscribeRegistry=null}connectedCallback(){super.connectedCallback(),this.unsubscribeRegistry=m(()=>{this.requestUpdate()})}disconnectedCallback(){this.unsubscribeRegistry?.(),this.unsubscribeRegistry=null,super.disconnectedCallback()}render(){let e=p(this.icon||this.name);return e?i`${F(f(e,{title:this.label}))}`:C}},J=(q.styles=E`
         :host {
             display: inline-flex;
             align-items: center;
@@ -1000,7 +1001,7 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
             /* Allow intentional path overhang past the icon canvas. */
             overflow: visible;
         }
-    `,Y);s([S()],X.prototype,`icon`,void 0),s([S()],X.prototype,`name`,void 0),s([S()],X.prototype,`label`,void 0),X=s([w(`pk-icon`)],X);var Z,re=n`
+    `,q);n([v()],J.prototype,`icon`,void 0),n([v()],J.prototype,`name`,void 0),n([v()],J.prototype,`label`,void 0),J=n([x(`pk-icon`)],J);var Y,X=E`
     @layer pk-component {
         :host {
             display: flex;
@@ -1435,17 +1436,17 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
             --pk-btn-radius-default: var(--_pk-state-panel-action-radius);
         }
     }
-`,ie=3e3,Q={empty:x.emptySet,info:x.circleInfo,success:x.circleCheck,warning:x.triangleExclamation,error:x.triangleExclamation},$=(Z=class extends T{constructor(...e){super(...e),this.hasSlotController=new d(this,`title`,`icon`,`details`,`actions`),this.variant=`empty`,this.size=`default`,this.layout=`region`,this.heading=``,this.headingLevel=2,this.icon=``,this.hideIcon=!1,this.announce=`off`,this.detailsLabel=`Details`,this.detailsOpen=!1,this.copyable=!1,this.copyLabel=`Copy details`,this.copiedLabel=`Details copied.`,this.copyErrorLabel=`Copy failed. Select the details and copy them manually.`,this.copyStatus=``,this.copyFailed=!1}disconnectedCallback(){window.clearTimeout(this.copyStatusResetTimer),super.disconnectedCallback()}hasTitle(){return!!this.heading||this.hasSlotController.test(`title`)}get detailsValue(){return(this.detailsSlot?.assignedNodes({flatten:!0})??[]).map(e=>e.textContent??``).join(``).trim()}resetCopyStatusLater(){window.clearTimeout(this.copyStatusResetTimer),this.copyStatusResetTimer=window.setTimeout(()=>{this.copyStatus=``,this.copyFailed=!1},ie)}showCopySuccess(){this.copyFailed=!1,this.copyStatus=this.copiedLabel,this.resetCopyStatusLater()}showCopyError(){this.copyFailed=!0,this.copyStatus=this.copyErrorLabel,this.resetCopyStatusLater()}handleCopySuccess(){this.showCopySuccess()}handleCopyError(){this.showCopyError(),this.selectDetails()}selectDetails(){let e=this.detailsSlot?.assignedNodes({flatten:!0})??[],t=e[0],n=e[e.length-1];if(!t||!n)return;this.detailsOpen=!0;let r=document.createRange();r.setStartBefore(t),r.setEndAfter(n);let i=window.getSelection();i?.removeAllRanges(),i?.addRange(r)}async copyDetails(){let e=this.detailsValue;if(!e)this.showCopyError(),this.dispatchEvent(new g);else if(this.copyButton)this.copyButton.value=e,await this.copyButton.copy();else try{await c(e),this.showCopySuccess();let t=new y(e);this.dispatchEvent(t)}catch{this.showCopyError(),this.selectDetails(),this.dispatchEvent(new g)}}handleDetailsToggle(e){this.detailsOpen=e.currentTarget.open}renderIcon(){if(this.hideIcon)return e;let t;return t=this.hasSlotController.test(`icon`)?i`<slot name="icon"></slot>`:this.icon?i`<pk-icon .icon=${this.icon}></pk-icon>`:L(l(Q[this.variant]??Q.empty)),i`
+`,Z=3e3,Q={empty:u.emptySet,info:u.circleInfo,success:u.circleCheck,warning:u.triangleExclamation,error:u.triangleExclamation},$=(Y=class extends y{constructor(...e){super(...e),this.hasSlotController=new g(this,`title`,`icon`,`details`,`actions`),this.variant=`empty`,this.size=`default`,this.layout=`region`,this.heading=``,this.headingLevel=2,this.icon=``,this.hideIcon=!1,this.announce=`off`,this.detailsLabel=`Details`,this.detailsOpen=!1,this.copyable=!1,this.copyLabel=`Copy details`,this.copiedLabel=`Details copied.`,this.copyErrorLabel=`Copy failed. Select the details and copy them manually.`,this.copyStatus=``,this.copyFailed=!1}disconnectedCallback(){window.clearTimeout(this.copyStatusResetTimer),super.disconnectedCallback()}hasTitle(){return!!this.heading||this.hasSlotController.test(`title`)}get detailsValue(){return(this.detailsSlot?.assignedNodes({flatten:!0})??[]).map(e=>e.textContent??``).join(``).trim()}resetCopyStatusLater(){window.clearTimeout(this.copyStatusResetTimer),this.copyStatusResetTimer=window.setTimeout(()=>{this.copyStatus=``,this.copyFailed=!1},Z)}showCopySuccess(){this.copyFailed=!1,this.copyStatus=this.copiedLabel,this.resetCopyStatusLater()}showCopyError(){this.copyFailed=!0,this.copyStatus=this.copyErrorLabel,this.resetCopyStatusLater()}handleCopySuccess(){this.showCopySuccess()}handleCopyError(){this.showCopyError(),this.selectDetails()}selectDetails(){let e=this.detailsSlot?.assignedNodes({flatten:!0})??[],t=e[0],n=e[e.length-1];if(!t||!n)return;this.detailsOpen=!0;let h=document.createRange();h.setStartBefore(t),h.setEndAfter(n);let i=window.getSelection();i?.removeAllRanges(),i?.addRange(h)}async copyDetails(){let e=this.detailsValue;if(!e)this.showCopyError(),this.dispatchEvent(new o);else if(this.copyButton)this.copyButton.value=e,await this.copyButton.copy();else try{await c(e),this.showCopySuccess();let t=new s(e);this.dispatchEvent(t)}catch{this.showCopyError(),this.selectDetails(),this.dispatchEvent(new o)}}handleDetailsToggle(e){this.detailsOpen=e.currentTarget.open}renderIcon(){if(this.hideIcon)return C;let e;return e=this.hasSlotController.test(`icon`)?i`<slot name="icon"></slot>`:this.icon?i`<pk-icon .icon=${this.icon}></pk-icon>`:F(d(Q[this.variant]??Q.empty)),i`
             <span part="icon-shell" class="icon-shell" aria-hidden="true">
-                <span part="icon" class="icon">${t}</span>
+                <span part="icon" class="icon">${e}</span>
             </span>
-        `}render(){let t=this.announce===`assertive`?`alert`:this.announce===`polite`?`status`:e,n=this.announce===`off`?e:this.announce,r=this.hasSlotController.test(`details`),a=this.hasSlotController.test(`actions`);return i`
+        `}render(){let e=this.announce===`assertive`?`alert`:this.announce===`polite`?`status`:C,t=this.announce===`off`?C:this.announce,n=this.hasSlotController.test(`details`),h=this.hasSlotController.test(`actions`);return i`
             <div
                 part="base"
                 class="panel"
-                role=${t}
-                aria-live=${n}
-                aria-atomic=${this.announce===`off`?e:`true`}
+                role=${e}
+                aria-live=${t}
+                aria-atomic=${this.announce===`off`?C:`true`}
             >
                 ${this.renderIcon()}
 
@@ -1458,11 +1459,11 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
                         >
                             ${this.hasSlotController.test(`title`)?i`<slot name="title"></slot>`:this.heading}
                         </div>
-                    `:e}
+                    `:C}
 
                 <div part="body" class="body"><slot></slot></div>
 
-                ${r?i`
+                ${n?i`
                         <details
                             part="details"
                             class="details"
@@ -1485,7 +1486,7 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
                                                     @pk-copy-error=${this.handleCopyError}
                                                 ></pk-copy-button>
                                             </div>
-                                        `:e}
+                                        `:C}
                                     <slot name="details"></slot>
                                 </div>
                             </div>
@@ -1494,14 +1495,14 @@ import{C as e,D as t,E as n,S as r,T as i,_ as a,a as o,b as s,c,d as l,f as u,g
                                     <span
                                         part="copy-status"
                                         class="copy-status"
-                                        data-error=${this.copyFailed?``:e}
+                                        data-error=${this.copyFailed?``:C}
                                         role="status"
                                         aria-live="polite"
                                     >${this.copyStatus}</span>
-                                `:e}
+                                `:C}
                         </details>
-                    `:e}
+                    `:C}
 
-                ${a?i`<div part="actions" class="actions"><slot name="actions"></slot></div>`:e}
+                ${h?i`<div part="actions" class="actions"><slot name="actions"></slot></div>`:C}
             </div>
-        `}},Z.styles=re,Z);s([S({reflect:!0})],$.prototype,`variant`,void 0),s([S({reflect:!0})],$.prototype,`size`,void 0),s([S({reflect:!0})],$.prototype,`layout`,void 0),s([S()],$.prototype,`heading`,void 0),s([S({type:Number,attribute:`heading-level`})],$.prototype,`headingLevel`,void 0),s([S()],$.prototype,`icon`,void 0),s([S({type:Boolean,attribute:`hide-icon`,reflect:!0})],$.prototype,`hideIcon`,void 0),s([S({reflect:!0})],$.prototype,`announce`,void 0),s([S({attribute:`details-label`})],$.prototype,`detailsLabel`,void 0),s([S({type:Boolean,attribute:`details-open`,reflect:!0})],$.prototype,`detailsOpen`,void 0),s([S({type:Boolean,reflect:!0})],$.prototype,`copyable`,void 0),s([S({attribute:`copy-label`})],$.prototype,`copyLabel`,void 0),s([S({attribute:`copied-label`})],$.prototype,`copiedLabel`,void 0),s([S({attribute:`copy-error-label`})],$.prototype,`copyErrorLabel`,void 0),s([D(`slot[name="details"]`)],$.prototype,`detailsSlot`,void 0),s([D(`pk-copy-button.copy`)],$.prototype,`copyButton`,void 0),s([a()],$.prototype,`copyStatus`,void 0),s([a()],$.prototype,`copyFailed`,void 0),$=s([w(`pk-state-panel`)],$);export{$ as PkStatePanel};
+        `}},Y.styles=X,Y);n([v({reflect:!0})],$.prototype,`variant`,void 0),n([v({reflect:!0})],$.prototype,`size`,void 0),n([v({reflect:!0})],$.prototype,`layout`,void 0),n([v()],$.prototype,`heading`,void 0),n([v({type:Number,attribute:`heading-level`})],$.prototype,`headingLevel`,void 0),n([v()],$.prototype,`icon`,void 0),n([v({type:Boolean,attribute:`hide-icon`,reflect:!0})],$.prototype,`hideIcon`,void 0),n([v({reflect:!0})],$.prototype,`announce`,void 0),n([v({attribute:`details-label`})],$.prototype,`detailsLabel`,void 0),n([v({type:Boolean,attribute:`details-open`,reflect:!0})],$.prototype,`detailsOpen`,void 0),n([v({type:Boolean,reflect:!0})],$.prototype,`copyable`,void 0),n([v({attribute:`copy-label`})],$.prototype,`copyLabel`,void 0),n([v({attribute:`copied-label`})],$.prototype,`copiedLabel`,void 0),n([v({attribute:`copy-error-label`})],$.prototype,`copyErrorLabel`,void 0),n([O(`slot[name="details"]`)],$.prototype,`detailsSlot`,void 0),n([O(`pk-copy-button.copy`)],$.prototype,`copyButton`,void 0),n([t()],$.prototype,`copyStatus`,void 0),n([t()],$.prototype,`copyFailed`,void 0),$=n([x(`pk-state-panel`)],$);export{$ as PkStatePanel};
