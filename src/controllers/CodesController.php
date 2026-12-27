@@ -39,7 +39,7 @@ class CodesController extends Controller
         parent::init();
     }
 
-    public function actionEdit(int $codeId = null, Code $code = null): Response
+    public function actionEdit(?int $codeId = null, ?Code $code = null): Response
     {
         $variables = [];
 

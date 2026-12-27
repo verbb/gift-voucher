@@ -42,7 +42,7 @@ class Pdf extends Component
     // Public Methods
     // =========================================================================
 
-    public function getPdfUrl(Order $order, LineItem $lineItem = null, mixed $option = null): string
+    public function getPdfUrl(Order $order, ?LineItem $lineItem = null, mixed $option = null): string
     {
         // Attempt to use the order's site first, particularly when used in a queue
         $currentSite = $order->getOrderSite() ?? Craft::$app->getSites()->getCurrentSite();

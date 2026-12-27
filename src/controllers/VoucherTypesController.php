@@ -25,7 +25,7 @@ class VoucherTypesController extends Controller
         $this->requireAdmin();
     }
 
-    public function actionEdit(int $voucherTypeId = null, VoucherType $voucherType = null): Response
+    public function actionEdit(?int $voucherTypeId = null, ?VoucherType $voucherType = null): Response
     {
         $variables = [
             'voucherTypeId' => $voucherTypeId,

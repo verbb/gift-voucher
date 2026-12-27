@@ -23,7 +23,7 @@ class VoucherHelper
     // Static Methods
     // =========================================================================
 
-    public static function voucherFromPost(Request $request = null): Voucher
+    public static function voucherFromPost(?Request $request = null): Voucher
     {
         if ($request === null) {
             $request = Craft::$app->getRequest();
@@ -110,7 +110,7 @@ class VoucherHelper
         return $copy;
     }
 
-    public static function populateVoucherFromPost(Voucher $voucher = null, Request $request = null): Voucher
+    public static function populateVoucherFromPost(?Voucher $voucher = null, ?Request $request = null): Voucher
     {
         if ($request === null) {
             $request = Craft::$app->getRequest();

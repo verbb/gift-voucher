@@ -109,6 +109,7 @@
 - Fixed the “New voucher” menu, and the menu beside “Save” on the voucher and voucher code edit pages, not being reachable with the keyboard.
 - Fixed the site menu on the voucher edit page linking outside the control panel when `omitScriptNameInUrls` and `usePathInfo` are both off.
 - Fixed buttons and messages added by Gift Voucher's control panel JavaScript always being in English, even when a site has translations for them.
+- Fixed PHP 8.4 deprecation notices.
 
 ## 4.2.0 - 2026-12-19
 

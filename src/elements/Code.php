@@ -65,7 +65,7 @@ class Code extends Element
         return new CodeQuery(static::class);
     }
 
-    public static function defineSources(string $context = null): array
+    public static function defineSources(?string $context = null): array
     {
         $voucherTypes = GiftVoucher::$plugin->getVoucherTypes()->getAllVoucherTypes();
 
@@ -150,7 +150,7 @@ class Code extends Element
         return parent::eagerLoadingMap($sourceElements, $handle);
     }
 
-    protected static function defineActions(string $source = null): array
+    protected static function defineActions(?string $source = null): array
     {
         $actions = [];
 

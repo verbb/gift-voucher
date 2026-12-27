@@ -98,7 +98,7 @@ class Voucher extends Purchasable
         return new VoucherQuery(static::class);
     }
 
-    public static function defineSources(string $context = null): array
+    public static function defineSources(?string $context = null): array
     {
         if ($context === 'index') {
             $voucherTypes = GiftVoucher::$plugin->getVoucherTypes()->getEditableVoucherTypes();
@@ -189,7 +189,7 @@ class Voucher extends Purchasable
         return parent::eagerLoadingMap($sourceElements, $handle);
     }
 
-    protected static function defineActions(string $source = null): array
+    protected static function defineActions(?string $source = null): array
     {
         $actions = [];
 

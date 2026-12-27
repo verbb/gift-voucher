@@ -50,7 +50,7 @@ class VouchersController extends Controller
         return $this->renderTemplate('gift-voucher/vouchers/index', $variables);
     }
 
-    public function actionEdit(string $voucherTypeHandle, int $voucherId = null, string $siteHandle = null, Voucher $voucher = null): Response
+    public function actionEdit(string $voucherTypeHandle, ?int $voucherId = null, ?string $siteHandle = null, ?Voucher $voucher = null): Response
     {
         $variables = compact('voucherTypeHandle', 'voucherId', 'voucher');
 
