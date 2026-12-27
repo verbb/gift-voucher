@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.3.0 - 2026-12-28
 
 ### Added
 - Added a **Restore** action for trashed vouchers and voucher codes.
