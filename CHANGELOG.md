@@ -55,7 +55,7 @@
 - Fixed Gift Vouchers and Gift Voucher Codes fields, and customised index sources, using the wrong voucher type on environments where voucher type IDs differ.
 - Fixed uninstalling Gift Voucher leaving its vouchers and codes in the database, which kept voucher SKUs in use.
 - Fixed an error when deleting a Commerce store, or deploying its deletion, if a voucher used one of the store's shipping categories. Those vouchers now move to the primary store's category with the same handle, or its default category. This can change the shipping charged for them.
-- Fixed orders in a second store losing their shipping charge when recalculated in the control panel, if they contain a voucher and the store's shipping rules use shipping categories.
+- Fixed orders in a second store losing their shipping charge when recalculated in the control panel, if they contain a voucher and the store's shipping rules use shipping categories. Orders with only vouchers that were placed before this update can still lose it, if the store has a shipping category with the same handle as the voucher's.
 - Fixed a voucher's shipping category being replaced when the voucher is saved in a slideout from another store's site. Vouchers that have already changed need their shipping category chosen again.
 - Fixed new vouchers starting with the first tax and shipping category instead of the store's default ones. This can change the tax and shipping charged for vouchers you create from now on. Existing vouchers aren't changed, so if your default categories aren't the first ones, check **Tax** and **Shipping** on each voucher.
 - Fixed a voucher's deleted tax or shipping category being replaced by the first one, instead of the store's default, when the voucher was saved from its edit page.
