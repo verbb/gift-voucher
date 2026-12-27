@@ -112,6 +112,9 @@
 - Fixed buttons and messages added by Gift Voucher's control panel JavaScript always being in English, even when a site has translations for them.
 - Fixed PHP 8.4 deprecation notices.
 
+### Deprecated
+- Deprecated `Reservations::handleAfterCompletePayment()`, which no longer does anything. Declined off-site payments are now handled by `Reservations::handleAfterSaveTransaction()`.
+
 ## 4.2.0 - 2026-12-19
 
 ### Added

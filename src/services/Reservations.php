@@ -527,6 +527,16 @@ class Reservations extends Component
         }
     }
 
+    /**
+     * Kept so custom code that calls or registers it doesn't fail. Commerce saves a declined off-site payment before its
+     * after-complete event, so `handleAfterSaveTransaction()` has already released the value and there's nothing left to do.
+     *
+     * @deprecated in 4.3.0. Declined off-site payments are handled by `handleAfterSaveTransaction()`.
+     */
+    public function handleAfterCompletePayment(TransactionEvent $event): void
+    {
+    }
+
     public function handleAfterCreateTransaction(TransactionEvent $event): void
     {
         // The result of an off-site payment, a capture and a refund all have a parent.
