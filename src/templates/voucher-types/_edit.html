@@ -11,6 +11,32 @@
 {% set selectedTab = 'voucher-type-settings' %}
 {% import '_includes/forms' as forms %}
 
+{% macro hasUrlsField(voucherType) %}
+	{% from '_includes/forms' import checkboxField %}
+
+	{{ checkboxField({
+		label: 'Vouchers of this type have their own URLs' | t('gift-voucher'),
+		id: 'hasUrls',
+		name: 'hasUrls',
+		checked: voucherType.hasUrls,
+		toggle: 'url-settings',
+	}) }}
+{% endmacro %}
+
+{% macro templateField(voucherType) %}
+	{% from "_includes/forms" import textField %}
+
+	{{ textField({
+		label: 'Voucher Template' | t('gift-voucher'),
+		instructions: 'The template to use when a voucher’s URL is requested.' | t('gift-voucher'),
+		id: 'template',
+		class: 'ltr',
+		name: 'template',
+		value: voucherType.template,
+		errors: voucherType.getErrors('template'),
+	}) }}
+{% endmacro %}
+
 {% block blockContent %}
 	<input type="hidden" name="action" value="gift-voucher/voucher-types/save">
 	{{ redirectInput('gift-voucher/voucher-types') }}
@@ -59,32 +85,6 @@
         value: voucherType.descriptionFormat,
         errors: voucherType.getErrors('descriptionFormat'),
     }) }}
-
-	{% macro hasUrlsField(voucherType) %}
-		{% from '_includes/forms' import checkboxField %}
-
-		{{ checkboxField({
-			label: 'Vouchers of this type have their own URLs' | t('gift-voucher'),
-			id: 'hasUrls',
-			name: 'hasUrls',
-			checked: voucherType.hasUrls,
-			toggle: 'url-settings',
-		}) }}
-	{% endmacro %}
-
-	{% macro templateField(voucherType) %}
-		{% from "_includes/forms" import textField %}
-
-		{{ textField({
-			label: 'Voucher Template' | t('gift-voucher'),
-			instructions: 'The template to use when a voucher’s URL is requested.' | t('gift-voucher'),
-			id: 'template',
-			class: 'ltr',
-			name: 'template',
-			value: voucherType.template,
-			errors: voucherType.getErrors('template'),
-		}) }}
-	{% endmacro %}
 
 	{% from _self import hasUrlsField, templateField %}
 

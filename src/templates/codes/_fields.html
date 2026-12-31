@@ -12,7 +12,7 @@
 
 {# The voucher might not be on the current site, which is always the primary site here. Leaving it out would clear the code's voucher when saving. #}
 {% set voucherSiteIds = [craft.app.sites.currentSite.id]|merge(craft.commerce.stores.currentStore.getSites().filter().pluck('id').all()) %}
-{% set voucherQuery = craft.giftVoucher.vouchers.site('*').unique().preferSites(voucherSiteIds).anyStatus() %}
+{% set voucherQuery = craft.giftVoucher.vouchers.site('*').unique().preferSites(voucherSiteIds).status(null) %}
 
 {{ forms.elementSelectField({
     label: 'Voucher' | t('gift-voucher'),
